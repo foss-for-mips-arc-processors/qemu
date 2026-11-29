@@ -1,7 +1,10 @@
 #include "translate.h"
 #include "tcg/tcg-op-gvec.h"
 
-/* Translator macros for VADD2, VADD4H, VADDSUB, VADDSUB4H, VSUB2, VSUB4H, VSUBADD and VSUBADD4H instructions */
+/*
+ * Translator macros for VADD2, VADD4H, VADDSUB, VADDSUB4H, VSUB2, VSUB4H,
+ * VSUBADD, VSUBADD4H, VMAX2, VMIN2, VPACK4HL, VPACK4HM, VPACK2WL and VPACK2WM
+ */
 
 #define ARC_GEN_TRANS_VADD2_DOP_REG_REG(name) \
     static bool trans_##name##_dop_reg_reg(DisasContext *ctx, arg_##name##_dop_reg_reg *a) \
@@ -64,7 +67,7 @@
         return true; \
     }
 
-/* Translator macros for VADD2H, VADDSUB2H, VSUB2H and VSUBADD2H */
+/* Translator macros for VADD2H, VADDSUB2H, VSUB2H, VSUBADD2H, VPACK2HL and VPACK2HM */
 
 #define ARC_GEN_TRANS_VADD2H_DOP_REG_REG(name) \
     static bool trans_##name##_dop_reg_reg(DisasContext *ctx, arg_##name##_dop_reg_reg *a) \
@@ -588,32 +591,31 @@ ARC_GEN_TRANS_VADD2_DOP_COND_REG(vmin2);
 ARC_GEN_TRANS_VADD2_DOP_COND_U6(vmin2);
 
 /* a.h0 = c.h0; a.h1 = b.h0 */
-static void arc_gen_vpack2hl(DisasContext *ctx, TCGv_i32 a, TCGv_i32 b, TCGv_i32 c, bool set_flags)
+static void arc_gen_vpack2hl(DisasContext *ctx, TCGv_i32 a, TCGv_i32 b, TCGv_i32 c)
 {
-    tcg_gen_andi_i32(a, c, 0xFFFF);
-    tcg_gen_shli_i32(b, b, 16);
-    tcg_gen_or_i32(a, a, b);
+    tcg_gen_deposit_i32(a, c, b, 16, 16);
 }
 
-ARC_DEF_TRANS_DOP_REG_REG(vpack2hl)
-ARC_DEF_TRANS_DOP_REG_U6(vpack2hl)
-ARC_DEF_TRANS_DOP_REG_S12(vpack2hl)
-ARC_DEF_TRANS_DOP_COND_REG(vpack2hl)
-ARC_DEF_TRANS_DOP_COND_U6(vpack2hl)
+ARC_GEN_TRANS_VADD2H_DOP_REG_REG(vpack2hl);
+ARC_GEN_TRANS_VADD2H_DOP_REG_U6(vpack2hl);
+ARC_GEN_TRANS_VADD2H_DOP_REG_S12(vpack2hl);
+ARC_GEN_TRANS_VADD2H_DOP_COND_REG(vpack2hl);
+ARC_GEN_TRANS_VADD2H_DOP_COND_U6(vpack2hl);
 
 /* a.h0 = c.h1; a.h1 = b.h1 */
-static void arc_gen_vpack2hm(DisasContext *ctx, TCGv_i32 a, TCGv_i32 b, TCGv_i32 c, bool set_flags)
+static void arc_gen_vpack2hm(DisasContext *ctx, TCGv_i32 a, TCGv_i32 b, TCGv_i32 c)
 {
-    tcg_gen_andi_i32(b, b, 0xFFFF0000);
-    tcg_gen_shri_i32(c, c, 16);
-    tcg_gen_or_i32(a, b, c);
+    TCGv_i32 ch1 = tcg_temp_new_i32();
+
+    tcg_gen_extract_i32(ch1, c, 16, 16);
+    tcg_gen_deposit_i32(a, b, ch1, 0, 16);
 }
 
-ARC_DEF_TRANS_DOP_REG_REG(vpack2hm)
-ARC_DEF_TRANS_DOP_REG_U6(vpack2hm)
-ARC_DEF_TRANS_DOP_REG_S12(vpack2hm)
-ARC_DEF_TRANS_DOP_COND_REG(vpack2hm)
-ARC_DEF_TRANS_DOP_COND_U6(vpack2hm)
+ARC_GEN_TRANS_VADD2H_DOP_REG_REG(vpack2hm);
+ARC_GEN_TRANS_VADD2H_DOP_REG_U6(vpack2hm);
+ARC_GEN_TRANS_VADD2H_DOP_REG_S12(vpack2hm);
+ARC_GEN_TRANS_VADD2H_DOP_COND_REG(vpack2hm);
+ARC_GEN_TRANS_VADD2H_DOP_COND_U6(vpack2hm);
 #else
 ARC_DEF_TRANS_STUB(vmax2_dop_reg_reg)
 ARC_DEF_TRANS_STUB(vmax2_dop_reg_u6)
@@ -641,7 +643,8 @@ ARC_DEF_TRANS_STUB(vpack2hm_dop_cond_u6)
 #endif
 
 #if defined(TARGET_ARCV3_64)
-static void arc64_gen_vpack4hl(DisasContext *ctx, TCGv_i64 a, TCGv_i64 b, TCGv_i64 c, bool set_flags)
+/* a = (c.h2 << 48) | (c.h0 << 32) | (b.h2 << 16) | b.h0 */
+static void arc_gen_vpack4hl(DisasContext *ctx, TCGv_i64 a, TCGv_i64 b, TCGv_i64 c)
 {
     TCGv_i64 bh0 = tcg_temp_new_i64();
     TCGv_i64 bh2 = tcg_temp_new_i64();
@@ -659,13 +662,14 @@ static void arc64_gen_vpack4hl(DisasContext *ctx, TCGv_i64 a, TCGv_i64 b, TCGv_i
     tcg_gen_deposit_i64(a, a, ch2, 48, 16);
 }
 
-ARC64_DEF_TRANS_DOP_REG_REG(vpack4hl)
-ARC64_DEF_TRANS_DOP_REG_U6(vpack4hl)
-ARC64_DEF_TRANS_DOP_REG_S12(vpack4hl)
-ARC64_DEF_TRANS_DOP_COND_REG(vpack4hl)
-ARC64_DEF_TRANS_DOP_COND_U6(vpack4hl)
+ARC_GEN_TRANS_VADD2_DOP_REG_REG(vpack4hl);
+ARC_GEN_TRANS_VADD2_DOP_REG_U6(vpack4hl);
+ARC_GEN_TRANS_VADD2_DOP_REG_S12(vpack4hl);
+ARC_GEN_TRANS_VADD2_DOP_COND_REG(vpack4hl);
+ARC_GEN_TRANS_VADD2_DOP_COND_U6(vpack4hl);
 
-static void arc64_gen_vpack4hm(DisasContext *ctx, TCGv_i64 a, TCGv_i64 b, TCGv_i64 c, bool set_flags)
+/* a = (c.h3 << 48) | (c.h1 << 32) | (b.h3 << 16) | b.h1 */
+static void arc_gen_vpack4hm(DisasContext *ctx, TCGv_i64 a, TCGv_i64 b, TCGv_i64 c)
 {
     TCGv_i64 bh1 = tcg_temp_new_i64();
     TCGv_i64 bh3 = tcg_temp_new_i64();
@@ -683,39 +687,38 @@ static void arc64_gen_vpack4hm(DisasContext *ctx, TCGv_i64 a, TCGv_i64 b, TCGv_i
     tcg_gen_deposit_i64(a, a, ch3, 48, 16);
 }
 
-ARC64_DEF_TRANS_DOP_REG_REG(vpack4hm)
-ARC64_DEF_TRANS_DOP_REG_U6(vpack4hm)
-ARC64_DEF_TRANS_DOP_REG_S12(vpack4hm)
-ARC64_DEF_TRANS_DOP_COND_REG(vpack4hm)
-ARC64_DEF_TRANS_DOP_COND_U6(vpack4hm)
+ARC_GEN_TRANS_VADD2_DOP_REG_REG(vpack4hm);
+ARC_GEN_TRANS_VADD2_DOP_REG_U6(vpack4hm);
+ARC_GEN_TRANS_VADD2_DOP_REG_S12(vpack4hm);
+ARC_GEN_TRANS_VADD2_DOP_COND_REG(vpack4hm);
+ARC_GEN_TRANS_VADD2_DOP_COND_U6(vpack4hm);
 
 /* a = (c.w0 << 32) | b.w0 */
-static void arc64_gen_vpack2wl(DisasContext *ctx, TCGv_i64 a, TCGv_i64 b, TCGv_i64 c, bool set_flags)
+static void arc_gen_vpack2wl(DisasContext *ctx, TCGv_i64 a, TCGv_i64 b, TCGv_i64 c)
 {
-    tcg_gen_andi_i64(a, b, (target_ulong) 0xFFFFFFFF);
-    tcg_gen_shli_i64(c, c, 32);
-    tcg_gen_or_i64(a, a, c);
+    tcg_gen_deposit_i64(a, b, c, 32, 32);
 }
 
-ARC64_DEF_TRANS_DOP_REG_REG(vpack2wl)
-ARC64_DEF_TRANS_DOP_REG_U6(vpack2wl)
-ARC64_DEF_TRANS_DOP_REG_S12(vpack2wl)
-ARC64_DEF_TRANS_DOP_COND_REG(vpack2wl)
-ARC64_DEF_TRANS_DOP_COND_U6(vpack2wl)
+ARC_GEN_TRANS_VADD2_DOP_REG_REG(vpack2wl);
+ARC_GEN_TRANS_VADD2_DOP_REG_U6(vpack2wl);
+ARC_GEN_TRANS_VADD2_DOP_REG_S12(vpack2wl);
+ARC_GEN_TRANS_VADD2_DOP_COND_REG(vpack2wl);
+ARC_GEN_TRANS_VADD2_DOP_COND_U6(vpack2wl);
 
 /* a = (c.w1 << 32) | b.w1 */
-static void arc64_gen_vpack2wm(DisasContext *ctx, TCGv_i64 a, TCGv_i64 b, TCGv_i64 c, bool set_flags)
+static void arc_gen_vpack2wm(DisasContext *ctx, TCGv_i64 a, TCGv_i64 b, TCGv_i64 c)
 {
-    tcg_gen_andi_i64(c, c, 0xFFFFFFFF00000000ULL);
-    tcg_gen_shri_i64(b, b, 32);
-    tcg_gen_or_i64(a, b, c);
+    TCGv_i64 bw1 = tcg_temp_new_i64();
+
+    tcg_gen_shri_i64(bw1, b, 32);
+    tcg_gen_deposit_i64(a, c, bw1, 0, 32);
 }
 
-ARC64_DEF_TRANS_DOP_REG_REG(vpack2wm)
-ARC64_DEF_TRANS_DOP_REG_U6(vpack2wm)
-ARC64_DEF_TRANS_DOP_REG_S12(vpack2wm)
-ARC64_DEF_TRANS_DOP_COND_REG(vpack2wm)
-ARC64_DEF_TRANS_DOP_COND_U6(vpack2wm)
+ARC_GEN_TRANS_VADD2_DOP_REG_REG(vpack2wm);
+ARC_GEN_TRANS_VADD2_DOP_REG_U6(vpack2wm);
+ARC_GEN_TRANS_VADD2_DOP_REG_S12(vpack2wm);
+ARC_GEN_TRANS_VADD2_DOP_COND_REG(vpack2wm);
+ARC_GEN_TRANS_VADD2_DOP_COND_U6(vpack2wm);
 #else
 ARC_DEF_TRANS_STUB(vpack4hl_dop_reg_reg)
 ARC_DEF_TRANS_STUB(vpack4hl_dop_reg_u6)

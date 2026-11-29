@@ -3547,17 +3547,18 @@ ARC_DEF_DISAS_DOP_2OP_REG_S12(tstl)
 ARC_DEF_DISAS_DOP_2OP_COND_REG(tstl)
 ARC_DEF_DISAS_DOP_2OP_COND_U6(tstl)
 
-ARC_DEF_DISAS_DOP(vpack2hl)
-
-ARC_DEF_DISAS_DOP_NO_F(vpack2hm)
-
-ARC_DEF_DISAS_DOP(vpack4hl)
-
-ARC_DEF_DISAS_DOP_NO_F(vpack4hm)
-
-ARC_DEF_DISAS_DOP(vpack2wl)
-
-ARC_DEF_DISAS_DOP_NO_F(vpack2wm)
+ARC_DEF_DISAS_SIMD_DOP(vpack2hl, false, false, false, false,
+                       (uint16_t)a->imm, (int16_t)a->imm)
+ARC_DEF_DISAS_SIMD_DOP(vpack2hm, false, false, false, false,
+                       (uint16_t)a->imm, (int16_t)a->imm)
+ARC_DEF_DISAS_SIMD_DOP(vpack4hl, false, false, false, false,
+                       (uint16_t)a->imm, (int16_t)a->imm)
+ARC_DEF_DISAS_SIMD_DOP(vpack4hm, false, false, false, false,
+                       (uint16_t)a->imm, (int16_t)a->imm)
+ARC_DEF_DISAS_SIMD_DOP(vpack2wl, false, false, false, false,
+                       (uint32_t)a->imm, (int32_t)a->imm)
+ARC_DEF_DISAS_SIMD_DOP(vpack2wm, false, false, false, false,
+                       (uint32_t)a->imm, (int32_t)a->imm)
 
 ARC_DEF_DISAS_R32DST_R32SRC_F_COND(vrep2hl, vrep2hl_dop_reg_reg, a->b, a->c, false, ARC_CC_AL)
 ARC_DEF_DISAS_R32DST_UIMM32_F_COND(vrep2hl, vrep2hl_dop_reg_u6, a->b, a->imm, false, ARC_CC_AL)

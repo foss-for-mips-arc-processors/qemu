@@ -1041,14 +1041,17 @@ vsubadd_dop_reg_s12      00101 ..... 111111 ................ @dop_reg_s12_simd_v
 vsubadd_dop_cond_reg     00101 ..... 111111 ................ @dop_cond_reg_simd
 vsubadd_dop_cond_u6      00101 ..... 111111 ................ @dop_cond_u6_simd_vadd2
 
-&dop_reg_u6_simd_vadd2h  a b imm
-@dop_reg_u6_simd_vadd2h  ........ 01 ...... 0 ...............   &dop_reg_u6_simd_vadd2h %a %b imm=%u6_dhalf
+&dop_reg_u6_simd_vadd2h    a b imm
+@dop_reg_u6_simd_vadd2h    ........ 01 ...... 0 ...............   &dop_reg_u6_simd_vadd2h %a %b imm=%u6_dhalf
+@dop_reg_u6_simd_vadd2h_f1 ........ 01 ...... 1 ...............   &dop_reg_u6_simd_vadd2h %a %b imm=%u6_dhalf
 
-&dop_reg_s12_simd_vadd2h b imm
-@dop_reg_s12_simd_vadd2h ........ 10 ...... 0 ...............   &dop_reg_s12_simd_vadd2h %b imm=%s12_dhalf
+&dop_reg_s12_simd_vadd2h    b imm
+@dop_reg_s12_simd_vadd2h    ........ 10 ...... 0 ...............   &dop_reg_s12_simd_vadd2h %b imm=%s12_dhalf
+@dop_reg_s12_simd_vadd2h_f1 ........ 10 ...... 1 ...............   &dop_reg_s12_simd_vadd2h %b imm=%s12_dhalf
 
-&dop_cond_u6_simd_vadd2h b imm cond
-@dop_cond_u6_simd_vadd2h ........ 11 ...... 0 ......... 1 ..... &dop_cond_u6_simd_vadd2h %b imm=%u6_dhalf %cond
+&dop_cond_u6_simd_vadd2h    b imm cond
+@dop_cond_u6_simd_vadd2h    ........ 11 ...... 0 ......... 1 ..... &dop_cond_u6_simd_vadd2h %b imm=%u6_dhalf %cond
+@dop_cond_u6_simd_vadd2h_f1 ........ 11 ...... 1 ......... 1 ..... &dop_cond_u6_simd_vadd2h %b imm=%u6_dhalf %cond
 
 vadd2h_dop_reg_reg       00101 ..... 010100 ................ @dop_reg_reg_simd
 vadd2h_dop_reg_u6        00101 ..... 010100 ................ @dop_reg_u6_simd_vadd2h
@@ -1074,14 +1077,17 @@ vsubadd2h_dop_reg_s12    00101 ..... 010111 ................ @dop_reg_s12_simd_v
 vsubadd2h_dop_cond_reg   00101 ..... 010111 ................ @dop_cond_reg_simd
 vsubadd2h_dop_cond_u6    00101 ..... 010111 ................ @dop_cond_u6_simd_vadd2h
 
-&dop_reg_u6_simd_vadd4h  a b imm:int64_t
-@dop_reg_u6_simd_vadd4h  ........ 01 ...... 0 ...............   &dop_reg_u6_simd_vadd4h %a %b imm=%u6_qhalf
+&dop_reg_u6_simd_vadd4h    a b imm:int64_t
+@dop_reg_u6_simd_vadd4h    ........ 01 ...... 0 ...............   &dop_reg_u6_simd_vadd4h %a %b imm=%u6_qhalf
+@dop_reg_u6_simd_vadd4h_f1 ........ 01 ...... 1 ...............   &dop_reg_u6_simd_vadd4h %a %b imm=%u6_qhalf
 
-&dop_reg_s12_simd_vadd4h b imm:int64_t
-@dop_reg_s12_simd_vadd4h ........ 10 ...... 0 ...............   &dop_reg_s12_simd_vadd4h %b imm=%s12_qhalf
+&dop_reg_s12_simd_vadd4h    b imm:int64_t
+@dop_reg_s12_simd_vadd4h    ........ 10 ...... 0 ...............   &dop_reg_s12_simd_vadd4h %b imm=%s12_qhalf
+@dop_reg_s12_simd_vadd4h_f1 ........ 10 ...... 1 ...............   &dop_reg_s12_simd_vadd4h %b imm=%s12_qhalf
 
-&dop_cond_u6_simd_vadd4h b imm:int64_t cond
-@dop_cond_u6_simd_vadd4h ........ 11 ...... 0 ......... 1 ..... &dop_cond_u6_simd_vadd4h %b imm=%u6_qhalf %cond
+&dop_cond_u6_simd_vadd4h    b imm:int64_t cond
+@dop_cond_u6_simd_vadd4h    ........ 11 ...... 0 ......... 1 ..... &dop_cond_u6_simd_vadd4h %b imm=%u6_qhalf %cond
+@dop_cond_u6_simd_vadd4h_f1 ........ 11 ...... 1 ......... 1 ..... &dop_cond_u6_simd_vadd4h %b imm=%u6_qhalf %cond
 
 vadd4h_dop_reg_reg       00101 ..... 111000 ................ @dop_reg_reg_simd
 vadd4h_dop_reg_u6        00101 ..... 111000 ................ @dop_reg_u6_simd_vadd4h
@@ -1131,41 +1137,41 @@ vmpy2hu_dop_reg_s12      00101 ..... 011101 ................ @dop_reg_s12_simd_v
 vmpy2hu_dop_cond_reg     00101 ..... 011101 ................ @dop_cond_reg_simd
 vmpy2hu_dop_cond_u6      00101 ..... 011101 ................ @dop_cond_u6_simd_vadd2h
 
-vpack2hl_dop_reg_reg     00101 ... 00 101001 0 ............... %a %b %c f=0
-vpack2hl_dop_reg_u6      00101 ... 01 101001 0 ............... %a %b imm=%u6 f=0
-vpack2hl_dop_reg_s12     00101 ... 10 101001 0 ............... %b imm=%s12 f=0
-vpack2hl_dop_cond_reg    00101 ... 11 101001 0 ......... 0 ..... %b %c f=0 %cond
-vpack2hl_dop_cond_u6     00101 ... 11 101001 0 ......... 1 ..... %b imm=%u6 f=0 %cond
+vpack2hl_dop_reg_reg     00101 ..... 101001 ................ @dop_reg_reg_simd
+vpack2hl_dop_reg_u6      00101 ..... 101001 ................ @dop_reg_u6_simd_vadd2h
+vpack2hl_dop_reg_s12     00101 ..... 101001 ................ @dop_reg_s12_simd_vadd2h
+vpack2hl_dop_cond_reg    00101 ..... 101001 ................ @dop_cond_reg_simd
+vpack2hl_dop_cond_u6     00101 ..... 101001 ................ @dop_cond_u6_simd_vadd2h
 
-vpack2hm_dop_reg_reg     00101 ... 00 101001 1 ............... %a %b %c f=0
-vpack2hm_dop_reg_u6      00101 ... 01 101001 1 ............... %a %b imm=%u6 f=0
-vpack2hm_dop_reg_s12     00101 ... 10 101001 1 ............... %b imm=%s12 f=0
-vpack2hm_dop_cond_reg    00101 ... 11 101001 1 ......... 0 ..... %b %c f=0 %cond
-vpack2hm_dop_cond_u6     00101 ... 11 101001 1 ......... 1 ..... %b imm=%u6 f=0 %cond
+vpack2hm_dop_reg_reg     00101 ..... 101001 ................ @dop_reg_reg_simd_f1
+vpack2hm_dop_reg_u6      00101 ..... 101001 ................ @dop_reg_u6_simd_vadd2h_f1
+vpack2hm_dop_reg_s12     00101 ..... 101001 ................ @dop_reg_s12_simd_vadd2h_f1
+vpack2hm_dop_cond_reg    00101 ..... 101001 ................ @dop_cond_reg_simd_f1
+vpack2hm_dop_cond_u6     00101 ..... 101001 ................ @dop_cond_u6_simd_vadd2h_f1
 
-vpack4hl_dop_reg_reg     01011 ... 00 110000 1 ............... %a %b %c f=0
-vpack4hl_dop_reg_u6      01011 ... 01 110000 1 ............... %a %b imm=%u6 f=0
-vpack4hl_dop_reg_s12     01011 ... 10 110000 1 ............... %b imm=%s12 f=0
-vpack4hl_dop_cond_reg    01011 ... 11 110000 1 ......... 0 ..... %b %c f=0 %cond
-vpack4hl_dop_cond_u6     01011 ... 11 110000 1 ......... 1 ..... %b imm=%u6 f=0 %cond
+vpack4hl_dop_reg_reg     01011 ..... 110000 ................ @dop_reg_reg_simd_f1
+vpack4hl_dop_reg_u6      01011 ..... 110000 ................ @dop_reg_u6_simd_vadd4h_f1
+vpack4hl_dop_reg_s12     01011 ..... 110000 ................ @dop_reg_s12_simd_vadd4h_f1
+vpack4hl_dop_cond_reg    01011 ..... 110000 ................ @dop_cond_reg_simd_f1
+vpack4hl_dop_cond_u6     01011 ..... 110000 ................ @dop_cond_u6_simd_vadd4h_f1
 
-vpack4hm_dop_reg_reg     01011 ... 00 110001 1 ............... %a %b %c f=0
-vpack4hm_dop_reg_u6      01011 ... 01 110001 1 ............... %a %b imm=%u6 f=0
-vpack4hm_dop_reg_s12     01011 ... 10 110001 1 ............... %b imm=%s12 f=0
-vpack4hm_dop_cond_reg    01011 ... 11 110001 1 ......... 0 ..... %b %c f=0 %cond
-vpack4hm_dop_cond_u6     01011 ... 11 110001 1 ......... 1 ..... %b imm=%u6 f=0 %cond
+vpack4hm_dop_reg_reg     01011 ..... 110001 ................ @dop_reg_reg_simd_f1
+vpack4hm_dop_reg_u6      01011 ..... 110001 ................ @dop_reg_u6_simd_vadd4h_f1
+vpack4hm_dop_reg_s12     01011 ..... 110001 ................ @dop_reg_s12_simd_vadd4h_f1
+vpack4hm_dop_cond_reg    01011 ..... 110001 ................ @dop_cond_reg_simd_f1
+vpack4hm_dop_cond_u6     01011 ..... 110001 ................ @dop_cond_u6_simd_vadd4h_f1
 
-vpack2wl_dop_reg_reg     01011 ... 00 110010 1 ............... %a %b %c f=0
-vpack2wl_dop_reg_u6      01011 ... 01 110010 1 ............... %a %b imm=%u6 f=0
-vpack2wl_dop_reg_s12     01011 ... 10 110010 1 ............... %b imm=%s12 f=0
-vpack2wl_dop_cond_reg    01011 ... 11 110010 1 ......... 0 ..... %b %c f=0 %cond
-vpack2wl_dop_cond_u6     01011 ... 11 110010 1 ......... 1 ..... %b imm=%u6 f=0 %cond
+vpack2wl_dop_reg_reg     01011 ..... 110010 ................ @dop_reg_reg_simd_f1
+vpack2wl_dop_reg_u6      01011 ..... 110010 ................ @dop_reg_u6_simd_vadd2_f1
+vpack2wl_dop_reg_s12     01011 ..... 110010 ................ @dop_reg_s12_simd_vadd2_f1
+vpack2wl_dop_cond_reg    01011 ..... 110010 ................ @dop_cond_reg_simd_f1
+vpack2wl_dop_cond_u6     01011 ..... 110010 ................ @dop_cond_u6_simd_vadd2_f1
 
-vpack2wm_dop_reg_reg     01011 ... 00 110011 1 ............... %a %b %c f=0
-vpack2wm_dop_reg_u6      01011 ... 01 110011 1 ............... %a %b imm=%u6 f=0
-vpack2wm_dop_reg_s12     01011 ... 10 110011 1 ............... %b imm=%s12 f=0
-vpack2wm_dop_cond_reg    01011 ... 11 110011 1 ......... 0 ..... %b %c f=0 %cond
-vpack2wm_dop_cond_u6     01011 ... 11 110011 1 ......... 1 ..... %b imm=%u6 f=0 %cond
+vpack2wm_dop_reg_reg     01011 ..... 110011 ................ @dop_reg_reg_simd_f1
+vpack2wm_dop_reg_u6      01011 ..... 110011 ................ @dop_reg_u6_simd_vadd2_f1
+vpack2wm_dop_reg_s12     01011 ..... 110011 ................ @dop_reg_s12_simd_vadd2_f1
+vpack2wm_dop_cond_reg    01011 ..... 110011 ................ @dop_cond_reg_simd_f1
+vpack2wm_dop_cond_u6     01011 ..... 110011 ................ @dop_cond_u6_simd_vadd2_f1
 
 vrep2hl_dop_reg_reg      00101 ... 00 101111 0 ......... 100010 %b %c
 vrep2hl_dop_reg_u6       00101 ... 01 101111 0 ......... 100010 %b imm=%u6
