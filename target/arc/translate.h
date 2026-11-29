@@ -95,6 +95,9 @@ typedef struct DisasContext {
 #include "extractors.h"
 #include "decode-insn32.c.inc"
 #include "decode-insn16.c.inc"
+#ifdef TARGET_ARCV2
+#include "decode-insn32_fpu_v2.c.inc"
+#endif
 
 static inline void arc_gen_set_pc(DisasContext *ctx, uintptr_t pc)
 {

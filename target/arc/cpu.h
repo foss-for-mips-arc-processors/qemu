@@ -10,6 +10,9 @@
 #include "hw/registerfields.h"
 #include "cpu_bits.h"
 #include "aux.h"
+#ifdef TARGET_ARCV2
+#include "fpu/softfloat-types.h"
+#endif
 
 #ifdef CONFIG_USER_ONLY
 #define MMU_USER_IDX 1
@@ -57,6 +60,7 @@ typedef enum {
     ARC_EXCP_SWI,
     ARC_EXCP_TRAP,
     ARC_EXCP_DIVZERO,
+    ARC_EXCP_EXTENSION,
     ARC_EXCP_MISALIGNED_DATA,
     ARC_EXCP_SEMIHOSTING,
     ARC_EXCP_TLB_MISS_I,    /* Instruction fetch TLB miss */
@@ -78,6 +82,9 @@ typedef enum {
 
 #define ARC_EXCP_PROTV_PARAM_MPU 0x4
 #define ARC_EXCP_PROTV_PARAM_MMU 0x8
+
+#define ARC_EXCP_EXTENSION_PARAM_FPU_IV 0x01
+#define ARC_EXCP_EXTENSION_PARAM_FPU_DZ 0x02
 
 typedef enum {
     ARC_EXCP_CLASS_RESET = 0,
@@ -212,6 +219,12 @@ typedef struct CPUArchState {
     uint32_t aux_hw_pf_ctrl;
 #endif
 
+#ifdef TARGET_ARCV2
+    float_status fp_status;
+    arc_aux_fpu_ctrl_t aux_fpu_ctrl;
+    arc_aux_fpu_status_t aux_fpu_status;
+#endif
+
     /* Fields up to this point are cleared by a CPU reset */
     struct {} end_reset_fields;
 
@@ -256,6 +269,9 @@ struct ArchCPU {
     uint32_t aux_mmu_build;
     uint32_t aux_i_cache_build;
     uint32_t aux_d_cache_build;
+#ifdef TARGET_ARCV2
+    uint32_t aux_fpu_build;
+#endif
 };
 
 static inline bool arc_cpu_is_em(const ARCCPU *cpu)
@@ -319,6 +335,14 @@ void arc_translate_code(CPUState *cs, TranslationBlock *tb,
 void arc_halt(CPUState *cs);
 G_NORETURN void arc_raise_exception(CPUARCState *env, int exception,
                                     int parameter, uintptr_t pc);
+
+#ifdef TARGET_ARCV2
+void arc_fpu_reset(CPUARCState *env);
+target_ulong arc_fpu_ctrl_read(CPUARCState *env, uintptr_t retaddr);
+void arc_fpu_ctrl_write(CPUARCState *env, target_ulong value, uintptr_t retaddr);
+target_ulong arc_fpu_status_read(CPUARCState *env, uintptr_t retaddr);
+void arc_fpu_status_write(CPUARCState *env, target_ulong value, uintptr_t retaddr);
+#endif
 G_GNUC_PRINTF(1, 2) void arc_exit_with_error(const char *fmt, ...);
 
 #endif /* ARC_CPU_H */

@@ -90,6 +90,8 @@ static const char *exception_to_name(ARCException exception) {
         return "Trap";
     case ARC_EXCP_DIVZERO:
         return "Divide By Zero";
+    case ARC_EXCP_EXTENSION:
+        return "Extension";
     case ARC_EXCP_MISALIGNED_DATA:
         return "Misaligned Data Access";
     case ARC_EXCP_SEMIHOSTING:
@@ -314,6 +316,14 @@ void arc_cpu_do_interrupt(CPUState *cs)
     case ARC_EXCP_DIVZERO:
         env->aux_eret = env->pc;
         env->aux_ecr.vector_number = ARC_EXCP_CLASS_DIVZERO;
+        env->aux_efa = env->pc;
+
+        break;
+    case ARC_EXCP_EXTENSION:
+        env->aux_eret = env->pc;
+        env->aux_ecr.vector_number = ARC_EXCP_CLASS_EXTENSION;
+        env->aux_ecr.cause_code = 0x0;
+        env->aux_ecr.parameter = env->excp_parameter;
         env->aux_efa = env->pc;
 
         break;

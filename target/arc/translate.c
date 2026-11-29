@@ -78,6 +78,11 @@ static void arc_tr_translate_insn(DisasContextBase *dcbase, CPUState *cs)
     switch (ctx->insn_len) {
     case 4:
         decode_status = decode_insn32(ctx, ctx->insn);
+#ifdef TARGET_ARCV2
+        if (!decode_status && arc_cpu_is_hs(env_archcpu(ctx->env))) {
+            decode_status = decode_insn32_fpu_v2(ctx, ctx->insn);
+        }
+#endif
         break;
     case 2:
         decode_status = decode_insn16(ctx, ctx->insn);
@@ -1631,3 +1636,6 @@ ARC64_DEF_TRANS_DOP_COND_U6(xorl)
 #include "insn_trans/trans_shifts.c.inc"
 #include "insn_trans/trans_st.c.inc"
 #include "insn_trans/trans_sub.c.inc"
+#ifdef TARGET_ARCV2
+#include "insn_trans/trans_fpu_v2.c.inc"
+#endif

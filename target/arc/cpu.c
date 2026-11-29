@@ -197,6 +197,10 @@ static void arc_cpu_reset_hold(Object *obj, ResetType type)
 #else
     arc_timers_reset(cpu);
 #endif
+
+#ifdef TARGET_ARCV2
+    arc_fpu_reset(env);
+#endif
 }
 
 static ObjectClass *arc_cpu_class_by_name(const char *cpu_model)
@@ -233,6 +237,20 @@ static void arc_cpu_realize(DeviceState *dev, Error **errp)
 
     /* Initial number for all cores is 0x0. It must be adjusted in hw/arc. */
     cpu->aux_identity = FIELD_DP32(cpu->aux_identity, AUX_IDENTITY, ARCNUM, 0x0);
+
+#ifdef TARGET_ARCV2
+    if (arc_cpu_is_hs(cpu)) {
+        cpu->aux_fpu_build = FIELD_DP32(cpu->aux_fpu_build, AUX_FPU_BUILD, VERSION, AUX_FPU_BUILD_VERSION_HS);
+        cpu->aux_fpu_build = FIELD_DP32(cpu->aux_fpu_build, AUX_FPU_BUILD, SP, true);
+        cpu->aux_fpu_build = FIELD_DP32(cpu->aux_fpu_build, AUX_FPU_BUILD, SF, true);
+        cpu->aux_fpu_build = FIELD_DP32(cpu->aux_fpu_build, AUX_FPU_BUILD, SC, true);
+        cpu->aux_fpu_build = FIELD_DP32(cpu->aux_fpu_build, AUX_FPU_BUILD, SD, true);
+        cpu->aux_fpu_build = FIELD_DP32(cpu->aux_fpu_build, AUX_FPU_BUILD, DP, true);
+        cpu->aux_fpu_build = FIELD_DP32(cpu->aux_fpu_build, AUX_FPU_BUILD, DF, true);
+        cpu->aux_fpu_build = FIELD_DP32(cpu->aux_fpu_build, AUX_FPU_BUILD, DC, true);
+        cpu->aux_fpu_build = FIELD_DP32(cpu->aux_fpu_build, AUX_FPU_BUILD, DD, true);
+    }
+#endif
 
     if (arc_cpu_is_hs(cpu)) {
         cpu->aux_identity = FIELD_DP32(cpu->aux_identity, AUX_IDENTITY, ARCVER, ARC_AUX_IDENTITY_VERSION_HS);

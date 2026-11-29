@@ -113,6 +113,158 @@ FIELD(AUX_ISA_CONFIG, DIV_REM,      28, 2)
 #endif
 
 /*
+ * Floating-point unit build configuration register
+ * FPU_BUILD, 0xC8, R
+ *
+ * VERSION[7:0] - FPU version
+ * SP[8] - single-precision instructions
+ * SF[9] - single-precision fused multiply-add/sub
+ * SC[10] - single-precision conversions
+ * SD[11] - single-precision divide and square root
+ * DP[16] - double-precision instructions
+ * DF[17] - double-precision fused multiply-add/sub
+ * DC[18] - double-precision conversions
+ * DD[19] - double-precision divide and square root
+ * HP[20] - half-precision conversions
+ */
+
+FIELD(AUX_FPU_BUILD, VERSION,  0, 8)
+FIELD(AUX_FPU_BUILD, SP,       8, 1)
+FIELD(AUX_FPU_BUILD, SF,       9, 1)
+FIELD(AUX_FPU_BUILD, SC,      10, 1)
+FIELD(AUX_FPU_BUILD, SD,      11, 1)
+FIELD(AUX_FPU_BUILD, DP,      16, 1)
+FIELD(AUX_FPU_BUILD, DF,      17, 1)
+FIELD(AUX_FPU_BUILD, DC,      18, 1)
+FIELD(AUX_FPU_BUILD, DD,      19, 1)
+FIELD(AUX_FPU_BUILD, HP,      20, 1)
+
+#define AUX_FPU_BUILD_VERSION_HS 0x1
+
+/*
+ * Floating-point unit control register
+ * FPU_CTRL, 0x300, rw, 0x100 on reset
+ *
+ * IVE[0] - raise EV_Extension on an invalid operation
+ * DZE[1] - raise EV_Extension on divide-by-zero
+ * RM[9:8] - rounding mode
+ */
+
+FIELD(AUX_FPU_CTRL, IVE, 0, 1)
+FIELD(AUX_FPU_CTRL, DZE, 1, 1)
+FIELD(AUX_FPU_CTRL, RM,  8, 2)
+
+#define AUX_FPU_CTRL_RM_TO_ZERO      0x0
+#define AUX_FPU_CTRL_RM_NEAREST_EVEN 0x1
+#define AUX_FPU_CTRL_RM_UP           0x2
+#define AUX_FPU_CTRL_RM_DOWN         0x3
+
+typedef struct {
+    uint32_t enable_invalid_excp;
+    uint32_t enable_divzero_excp;
+    uint32_t rounding_mode;
+} arc_aux_fpu_ctrl_t;
+
+static inline uint32_t arc_pack_fpu_ctrl(const arc_aux_fpu_ctrl_t *reg)
+{
+    uint32_t res = 0;
+
+    res = FIELD_DP32(res, AUX_FPU_CTRL, IVE, reg->enable_invalid_excp);
+    res = FIELD_DP32(res, AUX_FPU_CTRL, DZE, reg->enable_divzero_excp);
+    res = FIELD_DP32(res, AUX_FPU_CTRL, RM, reg->rounding_mode);
+
+    return res;
+}
+
+static inline void arc_unpack_fpu_ctrl(arc_aux_fpu_ctrl_t *reg, uint32_t value)
+{
+    reg->enable_invalid_excp = FIELD_EX32(value, AUX_FPU_CTRL, IVE);
+    reg->enable_divzero_excp = FIELD_EX32(value, AUX_FPU_CTRL, DZE);
+    reg->rounding_mode = FIELD_EX32(value, AUX_FPU_CTRL, RM);
+}
+
+/*
+ * Floating-point unit status register
+ * FPU_STATUS, 0x301, rw, 0x0 on reset
+ *
+ * Fields and matching members of arc_aux_fpu_status_t:
+ *
+ * Sticky flags, kept in env->aux_fpu_status:
+ *   IV[0] - invalid operation   - invalid
+ *   DZ[1] - divide-by-zero      - div_by_zero
+ *   OF[2] - overflow            - overflow
+ *   UF[3] - underflow           - underflow
+ *   IX[4] - inexact             - inexact
+ *
+ * Write-only controls, read as 0:
+ *   CAL[7]  - clear all flags   - clear_all
+ *   CIV[8]  - clear IV          - clear_invalid
+ *   CDZ[9]  - clear DZ          - clear_div_by_zero
+ *   COF[10] - clear OF          - clear_overflow
+ *   CUF[11] - clear UF          - clear_underflow
+ *   CIX[12] - clear IX          - clear_inexact
+ *   FWE[31] - copy bits 4:0 to the flags instead of clearing them
+ *                               - flag_write_enable
+ */
+
+FIELD(AUX_FPU_STATUS, IV,  0, 1)
+FIELD(AUX_FPU_STATUS, DZ,  1, 1)
+FIELD(AUX_FPU_STATUS, OF,  2, 1)
+FIELD(AUX_FPU_STATUS, UF,  3, 1)
+FIELD(AUX_FPU_STATUS, IX,  4, 1)
+FIELD(AUX_FPU_STATUS, CAL, 7, 1)
+FIELD(AUX_FPU_STATUS, CIV, 8, 1)
+FIELD(AUX_FPU_STATUS, CDZ, 9, 1)
+FIELD(AUX_FPU_STATUS, COF, 10, 1)
+FIELD(AUX_FPU_STATUS, CUF, 11, 1)
+FIELD(AUX_FPU_STATUS, CIX, 12, 1)
+FIELD(AUX_FPU_STATUS, FWE, 31, 1)
+
+typedef struct {
+    uint32_t invalid;
+    uint32_t div_by_zero;
+    uint32_t overflow;
+    uint32_t underflow;
+    uint32_t inexact;
+    uint32_t clear_all;
+    uint32_t clear_invalid;
+    uint32_t clear_div_by_zero;
+    uint32_t clear_overflow;
+    uint32_t clear_underflow;
+    uint32_t clear_inexact;
+    uint32_t flag_write_enable;
+} arc_aux_fpu_status_t;
+
+static inline uint32_t arc_pack_fpu_status(const arc_aux_fpu_status_t *reg)
+{
+    uint32_t res = 0;
+
+    res = FIELD_DP32(res, AUX_FPU_STATUS, IV, reg->invalid);
+    res = FIELD_DP32(res, AUX_FPU_STATUS, DZ, reg->div_by_zero);
+    res = FIELD_DP32(res, AUX_FPU_STATUS, OF, reg->overflow);
+    res = FIELD_DP32(res, AUX_FPU_STATUS, UF, reg->underflow);
+    res = FIELD_DP32(res, AUX_FPU_STATUS, IX, reg->inexact);
+
+    return res;
+}
+
+static inline void arc_unpack_fpu_status(arc_aux_fpu_status_t *reg, uint32_t value)
+{
+    reg->invalid = FIELD_EX32(value, AUX_FPU_STATUS, IV);
+    reg->div_by_zero = FIELD_EX32(value, AUX_FPU_STATUS, DZ);
+    reg->overflow = FIELD_EX32(value, AUX_FPU_STATUS, OF);
+    reg->underflow = FIELD_EX32(value, AUX_FPU_STATUS, UF);
+    reg->inexact = FIELD_EX32(value, AUX_FPU_STATUS, IX);
+    reg->clear_all = FIELD_EX32(value, AUX_FPU_STATUS, CAL);
+    reg->clear_invalid = FIELD_EX32(value, AUX_FPU_STATUS, CIV);
+    reg->clear_div_by_zero = FIELD_EX32(value, AUX_FPU_STATUS, CDZ);
+    reg->clear_overflow = FIELD_EX32(value, AUX_FPU_STATUS, COF);
+    reg->clear_underflow = FIELD_EX32(value, AUX_FPU_STATUS, CUF);
+    reg->clear_inexact = FIELD_EX32(value, AUX_FPU_STATUS, CIX);
+    reg->flag_write_enable = FIELD_EX32(value, AUX_FPU_STATUS, FWE);
+}
+
+/*
  * Core identity register
  * IDENTITY, 0x04, r
  *

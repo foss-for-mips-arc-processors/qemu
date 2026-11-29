@@ -75,6 +75,13 @@ static inline target_ulong arc_aux_stub_read(CPUARCState *env, uintptr_t retaddr
     return 0;
 }
 
+#ifdef TARGET_ARCV2
+static target_ulong arc_aux_fpu_build_read(CPUARCState *env, uintptr_t retaddr)
+{
+    return env_archcpu(env)->aux_fpu_build;
+}
+#endif
+
 static inline void arc_aux_stub_write(CPUARCState *env, target_ulong value, uintptr_t retaddr)
 {
 }
@@ -489,7 +496,13 @@ static arc_aux_record_t aux_records[] = {
     {"BPU_BUILD",            0x0C0, ARC_AUX_PERM_R,  arc_aux_stub_read,                 NULL},
     {"ISA_CONFIG",           0x0C1, ARC_AUX_PERM_R,  arc_aux_isa_config_read,           NULL},
     {"ERP_BUILD",            0x0C7, ARC_AUX_PERM_R,  arc_aux_stub_read,                 NULL},
+#ifdef TARGET_ARCV2
+    {"FPU_CTRL",             0x300, ARC_AUX_PERM_rw, arc_fpu_ctrl_read,                 arc_fpu_ctrl_write},
+    {"FPU_STATUS",           0x301, ARC_AUX_PERM_rw, arc_fpu_status_read,               arc_fpu_status_write},
+    {"FPU_BUILD",            0x0C8, ARC_AUX_PERM_R,  arc_aux_fpu_build_read,            NULL},
+#else
     {"FPU_BUILD",            0x0C8, ARC_AUX_PERM_R,  arc_aux_stub_read,                 NULL},
+#endif
     {"AGU_BUILD",            0x0CC, ARC_AUX_PERM_R,  arc_aux_stub_read,                 NULL},
     {"SLC_BUILD",            0x0CE, ARC_AUX_PERM_R,  arc_aux_stub_read,                 NULL},
     {"CLUSTER_BUILD",        0x0CF, ARC_AUX_PERM_R,  arc_aux_stub_read,                 NULL},

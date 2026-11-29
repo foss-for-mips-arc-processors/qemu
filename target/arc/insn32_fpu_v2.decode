@@ -1,0 +1,167 @@
+# ARCv2 floating-point instructions for ARC HS
+
+%a     0:6
+%b     12:3 24:3
+%c     6:6
+%cond  0:5
+%u6    6:6
+%s12   0:s6 6:6
+
+# u6 and s12 in a 64-bit operand are extended to 32 bits and copied
+# to both halves.
+%u6_dword  6:6      !function=ex_imm_dword
+%s12_dword 0:s6 6:6 !function=ex_imm_dword
+
+&fpu_dop_reg_reg  a b c
+@fpu_dop_reg_reg  ........ 00 ......................   &fpu_dop_reg_reg %a %b %c
+
+&fpu_dop_reg_u6   a b imm
+@fpu_dop_reg_u6   ........ 01 ......................   &fpu_dop_reg_u6 %a %b imm=%u6
+
+&fpu_dop_reg_s12  b imm
+@fpu_dop_reg_s12  ........ 10 ......................   &fpu_dop_reg_s12 %b imm=%s12
+
+&fpu_dop_cond_reg b c cond
+@fpu_dop_cond_reg ........ 11 ................ 0 ..... &fpu_dop_cond_reg %b %c %cond
+
+&fpu_dop_cond_u6  b imm cond
+@fpu_dop_cond_u6  ........ 11 ................ 1 ..... &fpu_dop_cond_u6 %b imm=%u6 %cond
+
+# Double precision: the immediate is a 64-bit operand.
+&fpu_a_b_imm64     a b imm:int64_t
+&fpu_b_imm64       b imm:int64_t
+&fpu_b_imm64_cond  b imm:int64_t cond
+@fpu_dop_reg_u6_dword  ........ 01 ......................   &fpu_a_b_imm64 %a %b imm=%u6_dword
+@fpu_dop_reg_s12_dword ........ 10 ......................   &fpu_b_imm64 %b imm=%s12_dword
+@fpu_dop_cond_u6_dword ........ 11 ................ 1 ..... &fpu_b_imm64_cond %b imm=%u6_dword %cond
+
+# *** Single precision. F is fixed. ***
+
+fsmul_dop_reg_reg   00110 ..... 000000 0............... @fpu_dop_reg_reg
+fsmul_dop_reg_u6    00110 ..... 000000 0............... @fpu_dop_reg_u6
+fsmul_dop_reg_s12   00110 ..... 000000 0............... @fpu_dop_reg_s12
+fsmul_dop_cond_reg  00110 ..... 000000 0............... @fpu_dop_cond_reg
+fsmul_dop_cond_u6   00110 ..... 000000 0............... @fpu_dop_cond_u6
+
+fsadd_dop_reg_reg   00110 ..... 000001 0............... @fpu_dop_reg_reg
+fsadd_dop_reg_u6    00110 ..... 000001 0............... @fpu_dop_reg_u6
+fsadd_dop_reg_s12   00110 ..... 000001 0............... @fpu_dop_reg_s12
+fsadd_dop_cond_reg  00110 ..... 000001 0............... @fpu_dop_cond_reg
+fsadd_dop_cond_u6   00110 ..... 000001 0............... @fpu_dop_cond_u6
+
+fssub_dop_reg_reg   00110 ..... 000010 0............... @fpu_dop_reg_reg
+fssub_dop_reg_u6    00110 ..... 000010 0............... @fpu_dop_reg_u6
+fssub_dop_reg_s12   00110 ..... 000010 0............... @fpu_dop_reg_s12
+fssub_dop_cond_reg  00110 ..... 000010 0............... @fpu_dop_cond_reg
+fssub_dop_cond_u6   00110 ..... 000010 0............... @fpu_dop_cond_u6
+
+fsmadd_dop_reg_reg  00110 ..... 000101 0............... @fpu_dop_reg_reg
+fsmadd_dop_reg_u6   00110 ..... 000101 0............... @fpu_dop_reg_u6
+fsmadd_dop_reg_s12  00110 ..... 000101 0............... @fpu_dop_reg_s12
+fsmadd_dop_cond_reg 00110 ..... 000101 0............... @fpu_dop_cond_reg
+fsmadd_dop_cond_u6  00110 ..... 000101 0............... @fpu_dop_cond_u6
+
+fsmsub_dop_reg_reg  00110 ..... 000110 0............... @fpu_dop_reg_reg
+fsmsub_dop_reg_u6   00110 ..... 000110 0............... @fpu_dop_reg_u6
+fsmsub_dop_reg_s12  00110 ..... 000110 0............... @fpu_dop_reg_s12
+fsmsub_dop_cond_reg 00110 ..... 000110 0............... @fpu_dop_cond_reg
+fsmsub_dop_cond_u6  00110 ..... 000110 0............... @fpu_dop_cond_u6
+
+fsdiv_dop_reg_reg   00110 ..... 000111 0............... @fpu_dop_reg_reg
+fsdiv_dop_reg_u6    00110 ..... 000111 0............... @fpu_dop_reg_u6
+fsdiv_dop_reg_s12   00110 ..... 000111 0............... @fpu_dop_reg_s12
+fsdiv_dop_cond_reg  00110 ..... 000111 0............... @fpu_dop_cond_reg
+fsdiv_dop_cond_u6   00110 ..... 000111 0............... @fpu_dop_cond_u6
+
+fcvt32_dop_reg_reg  00110 ..... 001000 0............... @fpu_dop_reg_reg
+fcvt32_dop_reg_u6   00110 ..... 001000 0............... @fpu_dop_reg_u6
+fcvt32_dop_reg_s12  00110 ..... 001000 0............... @fpu_dop_reg_s12
+fcvt32_dop_cond_reg 00110 ..... 001000 0............... @fpu_dop_cond_reg
+fcvt32_dop_cond_u6  00110 ..... 001000 0............... @fpu_dop_cond_u6
+
+fcvt32_64_dop_reg_reg  00110 ..... 001001 0............... @fpu_dop_reg_reg
+fcvt32_64_dop_reg_u6   00110 ..... 001001 0............... @fpu_dop_reg_u6
+fcvt32_64_dop_reg_s12  00110 ..... 001001 0............... @fpu_dop_reg_s12
+fcvt32_64_dop_cond_reg 00110 ..... 001001 0............... @fpu_dop_cond_reg
+fcvt32_64_dop_cond_u6  00110 ..... 001001 0............... @fpu_dop_cond_u6
+
+# Compare: F is 1 and there is no destination register.
+fscmp_reg       00110 ... 000000111 ... ...... 000000 %b %c
+fscmp_u6        00110 ... 010000111 ... ...... 000000 %b imm=%u6
+fscmp_s12       00110 ... 100000111 ... ............   %b imm=%s12
+fscmp_cond_reg  00110 ... 110000111 ... ...... 0 ..... %b %c %cond
+fscmp_cond_u6   00110 ... 110000111 ... ...... 1 ..... %b imm=%u6 %cond
+
+fscmpf_reg      00110 ... 000001001 ... ...... 000000 %b %c
+fscmpf_u6       00110 ... 010001001 ... ...... 000000 %b imm=%u6
+fscmpf_s12      00110 ... 100001001 ... ............   %b imm=%s12
+fscmpf_cond_reg 00110 ... 110001001 ... ...... 0 ..... %b %c %cond
+fscmpf_cond_u6  00110 ... 110001001 ... ...... 1 ..... %b imm=%u6 %cond
+
+# Square root. Bit 0 of A selects single (0) or double (1).
+fssqrt_reg      00110 ... 001011110 ... ...... 000000 %b %c
+fssqrt_u6       00110 ... 011011110 ... ...... 000000 %b imm=%u6
+fdsqrt_reg      00110 ... 001011110 ... ...... 000001 %b %c
+fdsqrt_u6       00110 ... 011011110 ... ...... 000001 &fpu_b_imm64 %b imm=%u6_dword
+
+# *** Double precision. F is fixed. ***
+
+fdmul_dop_reg_reg   00110 ..... 110000 0............... @fpu_dop_reg_reg
+fdmul_dop_reg_u6    00110 ..... 110000 0............... @fpu_dop_reg_u6_dword
+fdmul_dop_reg_s12   00110 ..... 110000 0............... @fpu_dop_reg_s12_dword
+fdmul_dop_cond_reg  00110 ..... 110000 0............... @fpu_dop_cond_reg
+fdmul_dop_cond_u6   00110 ..... 110000 0............... @fpu_dop_cond_u6_dword
+
+fdadd_dop_reg_reg   00110 ..... 110001 0............... @fpu_dop_reg_reg
+fdadd_dop_reg_u6    00110 ..... 110001 0............... @fpu_dop_reg_u6_dword
+fdadd_dop_reg_s12   00110 ..... 110001 0............... @fpu_dop_reg_s12_dword
+fdadd_dop_cond_reg  00110 ..... 110001 0............... @fpu_dop_cond_reg
+fdadd_dop_cond_u6   00110 ..... 110001 0............... @fpu_dop_cond_u6_dword
+
+fdsub_dop_reg_reg   00110 ..... 110010 0............... @fpu_dop_reg_reg
+fdsub_dop_reg_u6    00110 ..... 110010 0............... @fpu_dop_reg_u6_dword
+fdsub_dop_reg_s12   00110 ..... 110010 0............... @fpu_dop_reg_s12_dword
+fdsub_dop_cond_reg  00110 ..... 110010 0............... @fpu_dop_cond_reg
+fdsub_dop_cond_u6   00110 ..... 110010 0............... @fpu_dop_cond_u6_dword
+
+fdcmp_reg       00110 ... 001100111 ... ...... 000000  %b %c
+fdcmp_u6        00110 ... 011100111 ... ...... 000000  &fpu_b_imm64 %b imm=%u6_dword
+fdcmp_s12       00110 ... 101100111 ... ............   &fpu_b_imm64 %b imm=%s12_dword
+fdcmp_cond_reg  00110 ... 111100111 ... ...... 0 ..... %b %c %cond
+fdcmp_cond_u6   00110 ... 111100111 ... ...... 1 ..... &fpu_b_imm64_cond %b imm=%u6_dword %cond
+
+fdcmpf_reg      00110 ... 001101001 ... ...... 000000  %b %c
+fdcmpf_u6       00110 ... 011101001 ... ...... 000000  &fpu_b_imm64 %b imm=%u6_dword
+fdcmpf_s12      00110 ... 101101001 ... ............   &fpu_b_imm64 %b imm=%s12_dword
+fdcmpf_cond_reg 00110 ... 111101001 ... ...... 0 ..... %b %c %cond
+fdcmpf_cond_u6  00110 ... 111101001 ... ...... 1 ..... &fpu_b_imm64_cond %b imm=%u6_dword %cond
+
+fdmadd_dop_reg_reg  00110 ..... 110101 0............... @fpu_dop_reg_reg
+fdmadd_dop_reg_u6   00110 ..... 110101 0............... @fpu_dop_reg_u6_dword
+fdmadd_dop_reg_s12  00110 ..... 110101 0............... @fpu_dop_reg_s12_dword
+fdmadd_dop_cond_reg 00110 ..... 110101 0............... @fpu_dop_cond_reg
+fdmadd_dop_cond_u6  00110 ..... 110101 0............... @fpu_dop_cond_u6_dword
+
+fdmsub_dop_reg_reg  00110 ..... 110110 0............... @fpu_dop_reg_reg
+fdmsub_dop_reg_u6   00110 ..... 110110 0............... @fpu_dop_reg_u6_dword
+fdmsub_dop_reg_s12  00110 ..... 110110 0............... @fpu_dop_reg_s12_dword
+fdmsub_dop_cond_reg 00110 ..... 110110 0............... @fpu_dop_cond_reg
+fdmsub_dop_cond_u6  00110 ..... 110110 0............... @fpu_dop_cond_u6_dword
+
+fddiv_dop_reg_reg   00110 ..... 110111 0............... @fpu_dop_reg_reg
+fddiv_dop_reg_u6    00110 ..... 110111 0............... @fpu_dop_reg_u6_dword
+fddiv_dop_reg_s12   00110 ..... 110111 0............... @fpu_dop_reg_s12_dword
+fddiv_dop_cond_reg  00110 ..... 110111 0............... @fpu_dop_cond_reg
+fddiv_dop_cond_u6   00110 ..... 110111 0............... @fpu_dop_cond_u6_dword
+
+fcvt64_dop_reg_reg  00110 ..... 111000 0............... @fpu_dop_reg_reg
+fcvt64_dop_reg_u6   00110 ..... 111000 0............... @fpu_dop_reg_u6
+fcvt64_dop_reg_s12  00110 ..... 111000 0............... @fpu_dop_reg_s12
+fcvt64_dop_cond_reg 00110 ..... 111000 0............... @fpu_dop_cond_reg
+fcvt64_dop_cond_u6  00110 ..... 111000 0............... @fpu_dop_cond_u6
+
+fcvt64_32_dop_reg_reg  00110 ..... 111001 0............... @fpu_dop_reg_reg
+fcvt64_32_dop_reg_u6   00110 ..... 111001 0............... @fpu_dop_reg_u6
+fcvt64_32_dop_reg_s12  00110 ..... 111001 0............... @fpu_dop_reg_s12
+fcvt64_32_dop_cond_reg 00110 ..... 111001 0............... @fpu_dop_cond_reg
+fcvt64_32_dop_cond_u6  00110 ..... 111001 0............... @fpu_dop_cond_u6
