@@ -540,7 +540,6 @@ static arc_aux_record_t aux_records[] = {
 #ifdef TARGET_ARCV2
     {"TLBPD0",               0x460, ARC_AUX_PERM_RW, arc_aux_tlbpd0_read,               arc_aux_tlbpd0_write},
     {"TLBPD1",               0x461, ARC_AUX_PERM_RW, arc_aux_tlbpd1_read,               arc_aux_tlbpd1_write},
-    {"TLBPD1_HI",            0x463, ARC_AUX_PERM_RW, arc_aux_stub_read,                 arc_aux_stub_write},
     {"TLBINDEX",             0x464, ARC_AUX_PERM_RW, arc_aux_tlbindex_read,             arc_aux_tlbindex_write},
     {"TLBCOMMAND",           0x465, ARC_AUX_PERM_W,  NULL,                              arc_aux_tlbcommand_write},
     {"PID",                  0x468, ARC_AUX_PERM_RW, arc_aux_pid_read,                  arc_aux_pid_write},
