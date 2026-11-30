@@ -262,7 +262,11 @@ static inline void arc_gen_ldst_writeback_prologue(DisasContext *ctx, TCGv addre
     }
 }
 
-/* Return the MemOp for a load of the given size and sign behaviour */
+/*
+ * Return the MemOp for a load of the given size and sign behaviour.
+ *
+ * Note that 64-bit and 128-bit accesses need only 32-bit alignment.
+ */
 static MemOp arc_insn_ldst_get_memop(DisasContext *ctx, ARCInsnDataSize data_size, bool sign_extend)
 {
     MemOp memop;
@@ -272,23 +276,16 @@ static MemOp arc_insn_ldst_get_memop(DisasContext *ctx, ARCInsnDataSize data_siz
     case ARC_ZZ_QUAD:
         memop = sign_extend ? MO_SO : MO_UO;
         if (!ctx->unaligned_ldst) {
-            memop |= MO_ALIGN_8;
+            memop |= MO_ALIGN_4;
         }
         break;
-    case ARC_ZZ_DOUBLE:
-        memop = sign_extend ? MO_SQ : MO_UQ;
-        if (!ctx->unaligned_ldst) {
-            memop |= MO_ALIGN_8;
-        }
-        break;
-#else
+#endif
     case ARC_ZZ_DOUBLE:
         memop = sign_extend ? MO_SQ : MO_UQ;
         if (!ctx->unaligned_ldst) {
             memop |= MO_ALIGN_4;
         }
         break;
-#endif
     case ARC_ZZ_WORD:
         memop = sign_extend ? MO_SL : MO_UL;
         if (!ctx->unaligned_ldst) {
