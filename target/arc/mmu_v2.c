@@ -7,8 +7,9 @@
 #include "exec/page-protection.h"
 #include "exec/target_page.h"
 
-/* TODO: Use combined MMU index with User bit + ASID bits */
 /* TODO: Implement super pages */
+/* TODO: Implement Shared ASID */
+/* TODO: Implement different MMU modes */
 
 /*
  * Helpers operating on packed page descriptors and the TLB array.
@@ -20,17 +21,15 @@ static inline uint32_t arc_mmu_vpn(uint32_t addr)
     return addr & ARC_MMU_VPN_MASK;
 }
 
-/* Index of the TLB set serving the given VPN */
-static inline uint32_t arc_mmu_set_of(uint32_t vpn)
+/*
+ * Index of the first way of the TLB set serving the given VPN. The ways of
+ * a set have consecutive indexes, the same as TLBIndex uses.
+ */
+static inline uint32_t arc_mmu_get_first_index_of_set(uint32_t vpn)
 {
-    return (vpn >> ARC_MMU_PAGE_BITS) & (ARC_MMU_TLB_SETS - 1);
-}
+    uint32_t set = (vpn >> ARC_MMU_PAGE_BITS) & (ARC_MMU_TLB_SETS - 1);
 
-/* First TLB way of the set serving the given VPN */
-static inline arc_mmu_tlb_entry_t *arc_mmu_set_base(CPUARCState *env,
-                                                    uint32_t vpn)
-{
-    return &env->mmu_tlb[arc_mmu_set_of(vpn) * ARC_MMU_TLB_WAYS];
+    return set * ARC_MMU_TLB_WAYS;
 }
 
 static bool arc_mmu_entry_matches(uint32_t pd0, uint32_t vpn, uint32_t asid)
@@ -47,26 +46,7 @@ static bool arc_mmu_entry_matches(uint32_t pd0, uint32_t vpn, uint32_t asid)
         return true;
     }
 
-    if (pd0 & R_AUX_MMU_TLBPD0_S_MASK) {
-        return false;
-    }
-
     return FIELD_EX32(pd0, AUX_MMU_TLBPD0, A) == asid;
-}
-
-/* Whether the access is permitted by the entry's permission bits */
-static bool arc_mmu_permitted(uint32_t pd1, bool user, MMUAccessType type)
-{
-    switch (type) {
-    case MMU_DATA_LOAD:
-        return pd1 & (user ? R_AUX_MMU_TLBPD1_RU_MASK : R_AUX_MMU_TLBPD1_RK_MASK);
-    case MMU_DATA_STORE:
-        return pd1 & (user ? R_AUX_MMU_TLBPD1_WU_MASK : R_AUX_MMU_TLBPD1_WK_MASK);
-    case MMU_INST_FETCH:
-        return pd1 & (user ? R_AUX_MMU_TLBPD1_EU_MASK : R_AUX_MMU_TLBPD1_EK_MASK);
-    default:
-        return false;
-    }
 }
 
 /* QEMU page protection flags granted by the entry's permission bits */
@@ -97,9 +77,10 @@ ARCMMUTranslateResult arc_mmu_translate(CPUARCState *env, target_ulong vaddr,
                                MMUAccessType type, bool user, bool debug,
                                hwaddr *paddr, int *prot)
 {
-    arc_mmu_tlb_entry_t *base, *hit = NULL;
-    uint32_t vpn;
+    arc_mmu_tlb_entry_t *hit = NULL;
+    uint32_t vpn, first;
     int matches = 0;
+    int page_prot;
 
     /* When the MMU is disabled every address is mapped directly */
     if (!env->aux_mmu_pid.enabled) {
@@ -121,11 +102,11 @@ ARCMMUTranslateResult arc_mmu_translate(CPUARCState *env, target_ulong vaddr,
     }
 
     vpn = arc_mmu_vpn(vaddr);
-    base = arc_mmu_set_base(env, vpn);
+    first = arc_mmu_get_first_index_of_set(vpn);
 
-    for (int way = 0; way < ARC_MMU_TLB_WAYS; way++) {
-        if (arc_mmu_entry_matches(base[way].pd0, vpn, env->aux_mmu_pid.asid)) {
-            hit = &base[way];
+    for (uint32_t i = first; i < first + ARC_MMU_TLB_WAYS; i++) {
+        if (arc_mmu_entry_matches(env->mmu_tlb[i].pd0, vpn, env->aux_mmu_pid.asid)) {
+            hit = &env->mmu_tlb[i];
             matches++;
         }
     }
@@ -140,29 +121,38 @@ ARCMMUTranslateResult arc_mmu_translate(CPUARCState *env, target_ulong vaddr,
         return ARC_MMU_TRANSLATE_OVERLAP;
     }
 
-    if (!debug && !arc_mmu_permitted(hit->pd1, user, type)) {
+    page_prot = arc_mmu_page_prot(hit->pd1, user);
+
+    /* PAGE_READ, PAGE_WRITE and PAGE_EXEC are 1 << MMUAccessType */
+    if (!debug && !(page_prot & (1 << type))) {
         return ARC_MMU_TRANSLATE_PROTV;
     }
 
     *paddr = (hit->pd1 & ARC_MMU_PAGE_MASK) | (vaddr & ~ARC_MMU_PAGE_MASK);
-    *prot = arc_mmu_page_prot(hit->pd1, user);
+    *prot = page_prot;
     return ARC_MMU_TRANSLATE_OK;
 }
 
-/* Human-readable name of an access type, for logging */
-static const char *arc_mmu_access_name(MMUAccessType type)
-{
-    switch (type) {
-    case MMU_DATA_LOAD:
-        return "load";
-    case MMU_DATA_STORE:
-        return "store";
-    case MMU_INST_FETCH:
-        return "fetch";
-    default:
-        return "unknown";
-    }
-}
+/* Names of access types for logging, indexed by MMUAccessType */
+static const char * const arc_mmu_access_names[] = {
+    [MMU_DATA_LOAD]  = "load",
+    [MMU_DATA_STORE] = "store",
+    [MMU_INST_FETCH] = "fetch",
+};
+
+/* Exceptions for a TLB miss, indexed by MMUAccessType */
+static const ARCException arc_mmu_miss_exceptions[] = {
+    [MMU_DATA_LOAD]  = ARC_EXCP_TLB_MISS_D_LD,
+    [MMU_DATA_STORE] = ARC_EXCP_TLB_MISS_D_ST,
+    [MMU_INST_FETCH] = ARC_EXCP_TLB_MISS_I,
+};
+
+/* Exceptions for a protection violation, indexed by MMUAccessType */
+static const ARCException arc_mmu_protv_exceptions[] = {
+    [MMU_DATA_LOAD]  = ARC_EXCP_PROTV_LD,
+    [MMU_DATA_STORE] = ARC_EXCP_PROTV_ST,
+    [MMU_INST_FETCH] = ARC_EXCP_PROTV_EX,
+};
 
 G_NORETURN void arc_mmu_raise(CPUARCState *env, ARCMMUTranslateResult result,
                               MMUAccessType access_type, target_ulong address,
@@ -170,64 +160,29 @@ G_NORETURN void arc_mmu_raise(CPUARCState *env, ARCMMUTranslateResult result,
 {
     ARCException excp;
     int parameter = 0;
-    bool user = arc_in_user_mode(env);
+    const char *reason;
 
     switch (result) {
     case ARC_MMU_TRANSLATE_MISS:
-        qemu_log_mask(CPU_LOG_MMU,
-                      "arc: mmu: TLB miss: vaddr=0x%08x %s asid=0x%02x at pc=0x%08x\n",
-                      (uint32_t)address, arc_mmu_access_name(access_type),
-                      env->aux_mmu_pid.asid, env->pc);
+        reason = "TLB miss";
+        excp = arc_mmu_miss_exceptions[access_type];
 
         /*
          * Load TLBPD0 with the faulting VPN and the current ASID and set the
          * valid bit (the global bit stays clear) to aid the TLB miss handler.
          */
-        env->aux_mmu_tlbpd0 = FIELD_DP32(arc_mmu_vpn(address) | R_AUX_MMU_TLBPD0_V_MASK, AUX_MMU_TLBPD0, A, env->aux_mmu_pid.asid);
-
-        switch (access_type) {
-        case MMU_DATA_STORE:
-            excp = ARC_EXCP_TLB_MISS_D_ST;
-            break;
-        case MMU_INST_FETCH:
-            excp = ARC_EXCP_TLB_MISS_I;
-            break;
-        case MMU_DATA_LOAD:
-            excp = ARC_EXCP_TLB_MISS_D_LD;
-            break;
-        default:
-            g_assert_not_reached();
-        }
+        env->aux_mmu_tlbpd0 = FIELD_DP32(arc_mmu_vpn(address) | R_AUX_MMU_TLBPD0_V_MASK,
+                                         AUX_MMU_TLBPD0, A, env->aux_mmu_pid.asid);
         break;
 
     case ARC_MMU_TRANSLATE_PROTV:
-        qemu_log_mask(CPU_LOG_MMU,
-                      "arc: mmu: protection violation: vaddr=0x%08x %s %s asid=0x%02x at pc=0x%08x\n",
-                      (uint32_t)address, arc_mmu_access_name(access_type),
-                      user ? "user" : "kernel", env->aux_mmu_pid.asid, env->pc);
-
-        switch (access_type) {
-        case MMU_DATA_STORE:
-            excp = ARC_EXCP_PROTV_ST;
-            break;
-        case MMU_INST_FETCH:
-            excp = ARC_EXCP_PROTV_EX;
-            break;
-        case MMU_DATA_LOAD:
-            excp = ARC_EXCP_PROTV_LD;
-            break;
-        default:
-            g_assert_not_reached();
-        }
-
+        reason = "protection violation";
+        excp = arc_mmu_protv_exceptions[access_type];
         parameter = ARC_EXCP_PROTV_PARAM_MMU;
         break;
 
     case ARC_MMU_TRANSLATE_OVERLAP:
-        qemu_log_mask(CPU_LOG_MMU,
-                      "arc: mmu: TLB overlap (machine check): vaddr=0x%08x asid=0x%02x at pc=0x%08x\n",
-                      (uint32_t)address, env->aux_mmu_pid.asid, env->pc);
-
+        reason = "TLB overlap (machine check)";
         excp = ARC_EXCP_TLB_OVERLAP;
         break;
 
@@ -235,36 +190,34 @@ G_NORETURN void arc_mmu_raise(CPUARCState *env, ARCMMUTranslateResult result,
         g_assert_not_reached();
     }
 
+    qemu_log_mask(CPU_LOG_MMU,
+                  "arc: mmu: %s: vaddr=0x%08x %s %s asid=0x%02x at pc=0x%08x\n",
+                  reason, (uint32_t)address, arc_mmu_access_names[access_type],
+                  arc_in_user_mode(env) ? "user" : "kernel",
+                  env->aux_mmu_pid.asid, env->pc);
+
     env->excp_mem_addr = address;
     arc_raise_exception(env, excp, parameter, retaddr);
 }
 
 /*
  * TLB maintenance commands.
+ *
+ * mmu_tlb is the JTLB, and QEMU's own TLB plays the role of the uTLBs
+ * (micro TLBs). Like the uTLBs, it may keep a translation after the JTLB
+ * entry changes, until a command invalidates the uTLBs:
+ *   - TLBWrite and IVUTLB invalidate all uTLB entries;
+ *   - TLBInsert and TLBDelete invalidate uTLB entries of their page;
+ *   - TLBWriteNI and TLBRead do not touch the uTLBs.
+ * TLBInsert also invalidates the uTLB entries of a JTLB entry it evicts.
+ * The hardware may keep them (nSIM does), but dropping them is always safe.
  */
 
-/* Human-readable name of a TLB command, for logging */
-static const char *arc_mmu_cmd_name(uint32_t cmd)
+/* Invalidate the uTLB entries of an ARC page, which spans two QEMU pages */
+static void arc_mmu_flush_page(CPUARCState *env, uint32_t vpn)
 {
-    switch (cmd) {
-    case ARC_MMU_TLB_CMD_WRITE:
-        return "TLBWrite";
-    case ARC_MMU_TLB_CMD_WRITENI:
-        return "TLBWriteNI";
-    case ARC_MMU_TLB_CMD_READ:
-        return "TLBRead";
-    case ARC_MMU_TLB_CMD_GETINDEX:
-        return "TLBGetIndex";
-    case ARC_MMU_TLB_CMD_PROBE:
-        return "TLBProbe";
-    case ARC_MMU_TLB_CMD_IVUTLB:
-        return "TLBIVUTLB";
-    case ARC_MMU_TLB_CMD_INSERT:
-        return "TLBInsert";
-    case ARC_MMU_TLB_CMD_DELETE:
-        return "TLBDelete";
-    default:
-        return "unknown";
+    for (uint32_t addr = vpn; addr < vpn + ARC_MMU_PAGE_SIZE; addr += TARGET_PAGE_SIZE) {
+        tlb_flush_page(env_cpu(env), addr);
     }
 }
 
@@ -276,137 +229,149 @@ static void arc_mmu_tlbindex_result(CPUARCState *env, uint32_t index, bool error
     env->aux_mmu_tlbindex.error = error;
 }
 
-/* Write the staged TLBPD0/TLBPD1 to the entry selected by TLBIndex */
-static void arc_mmu_cmd_write(CPUARCState *env)
+/*
+ * The entry selected by TLBIndex, for TLBWrite and TLBRead. If the index is
+ * out of range, set the error flag in TLBIndex and return NULL.
+ */
+static arc_mmu_tlb_entry_t *arc_mmu_indexed_entry(CPUARCState *env)
 {
     uint32_t index = env->aux_mmu_tlbindex.index;
-    arc_mmu_tlb_entry_t *entry;
 
     if (index >= ARC_MMU_TLB_ENTRIES) {
         qemu_log_mask(CPU_LOG_MMU,
-                      "arc: mmu: TLBWrite: index=%u out of range\n", index);
+                      "arc: mmu: TLBIndex=%u is out of range\n", index);
         arc_mmu_tlbindex_result(env, 0, true);
+        return NULL;
+    }
+
+    return &env->mmu_tlb[index];
+}
+
+/* Write the staged TLBPD0/TLBPD1 to the entry selected by TLBIndex */
+static void arc_mmu_cmd_write(CPUARCState *env)
+{
+    arc_mmu_tlb_entry_t *entry = arc_mmu_indexed_entry(env);
+
+    if (entry == NULL) {
         return;
     }
 
-    entry = &env->mmu_tlb[index];
     entry->pd0 = env->aux_mmu_tlbpd0;
     entry->pd1 = env->aux_mmu_tlbpd1;
 
     qemu_log_mask(CPU_LOG_MMU,
                   "arc: mmu: TLBWrite: index=%u pd0=0x%08x pd1=0x%08x\n",
-                  index, entry->pd0, entry->pd1);
-
-    /* The entry contents changed, drop the cached QEMU translations */
-    tlb_flush(env_cpu(env));
+                  env->aux_mmu_tlbindex.index, entry->pd0, entry->pd1);
 }
 
 /* Read the entry selected by TLBIndex into TLBPD0/TLBPD1 */
 static void arc_mmu_cmd_read(CPUARCState *env)
 {
-    uint32_t index = env->aux_mmu_tlbindex.index;
-    arc_mmu_tlb_entry_t *entry;
+    arc_mmu_tlb_entry_t *entry = arc_mmu_indexed_entry(env);
 
-    if (index >= ARC_MMU_TLB_ENTRIES) {
-        qemu_log_mask(CPU_LOG_MMU,
-                      "arc: mmu: TLBRead: index=%u out of range\n", index);
-        arc_mmu_tlbindex_result(env, 0, true);
+    /* An index out of range reads an entry with all bits cleared */
+    if (entry == NULL) {
         env->aux_mmu_tlbpd0 = 0;
         env->aux_mmu_tlbpd1 = 0;
         return;
     }
 
-    entry = &env->mmu_tlb[index];
     env->aux_mmu_tlbpd0 = entry->pd0;
     env->aux_mmu_tlbpd1 = entry->pd1;
 
     qemu_log_mask(CPU_LOG_MMU,
                   "arc: mmu: TLBRead: index=%u pd0=0x%08x pd1=0x%08x\n",
-                  index, env->aux_mmu_tlbpd0, env->aux_mmu_tlbpd1);
+                  env->aux_mmu_tlbindex.index, entry->pd0, entry->pd1);
 
     /* A successful read clears the error flag and result code */
-    arc_mmu_tlbindex_result(env, index, false);
+    arc_mmu_tlbindex_result(env, env->aux_mmu_tlbindex.index, false);
 }
 
-/* Insert the staged entry, replacing any existing match for its VPN */
+/*
+ * Invalidate every JTLB entry matching the VPN and ASID of the given TLBPD0,
+ * and the uTLB entries of the page. Return the index of the last deleted
+ * JTLB entry, or -1 if nothing was deleted.
+ */
+static int arc_mmu_delete_matches(CPUARCState *env, uint32_t pd0)
+{
+    uint32_t vpn = arc_mmu_vpn(pd0);
+    uint32_t asid = FIELD_EX32(pd0, AUX_MMU_TLBPD0, A);
+    uint32_t first = arc_mmu_get_first_index_of_set(vpn);
+    int deleted = -1;
+
+    /* An invalid TLBPD0 does not match any entry */
+    if (!(pd0 & R_AUX_MMU_TLBPD0_V_MASK)) {
+        return -1;
+    }
+
+    /* The uTLB entries are deleted even if the page is not in the JTLB */
+    arc_mmu_flush_page(env, vpn);
+
+    for (uint32_t i = first; i < first + ARC_MMU_TLB_WAYS; i++) {
+        if (arc_mmu_entry_matches(env->mmu_tlb[i].pd0, vpn, asid)) {
+            env->mmu_tlb[i].pd0 &= ~R_AUX_MMU_TLBPD0_V_MASK;
+            deleted = i;
+        }
+    }
+
+    return deleted;
+}
+
+/* Insert the staged entry, after deleting all entries matching its VPN */
 static void arc_mmu_cmd_insert(CPUARCState *env)
 {
     uint32_t pd0 = env->aux_mmu_tlbpd0;
-    uint32_t pd1 = env->aux_mmu_tlbpd1;
-    uint32_t vpn = arc_mmu_vpn(pd0);
-    uint32_t asid = FIELD_EX32(pd0, AUX_MMU_TLBPD0, A);
-    uint32_t set = arc_mmu_set_of(vpn);
-    arc_mmu_tlb_entry_t *base = &env->mmu_tlb[set * ARC_MMU_TLB_WAYS];
-    int matched = -1, invalid = -1, way;
+    uint32_t first = arc_mmu_get_first_index_of_set(arc_mmu_vpn(pd0));
+    uint32_t i;
+    int deleted;
 
-    /*
-     * Drop all cached QEMU translations. A full flush is required because an
-     * ARC page (8 KiB) spans two QEMU softmmu pages (4 KiB), and because the
-     * round-robin path below may evict a victim entry mapping a different VPN.
-     */
-    tlb_flush(env_cpu(env));
+    /* An invalid TLBPD0 is not inserted and nothing is deleted */
+    if (!(pd0 & R_AUX_MMU_TLBPD0_V_MASK)) {
+        arc_mmu_tlbindex_result(env, 0, true);
+        return;
+    }
 
-    for (way = 0; way < ARC_MMU_TLB_WAYS; way++) {
-        uint32_t entry_pd0 = base[way].pd0;
-        if (arc_mmu_entry_matches(entry_pd0, vpn, asid)) {
-            matched = way;
+    deleted = arc_mmu_delete_matches(env, pd0);
+
+    /* Take the first free way of the set, or a round-robin victim */
+    for (i = first; i < first + ARC_MMU_TLB_WAYS; i++) {
+        if (!(env->mmu_tlb[i].pd0 & R_AUX_MMU_TLBPD0_V_MASK)) {
             break;
         }
-        if (invalid < 0 && !(entry_pd0 & R_AUX_MMU_TLBPD0_V_MASK)) {
-            invalid = way;
-        }
     }
 
-    if (matched >= 0) {
-        way = matched;
-    } else if (invalid >= 0) {
-        way = invalid;
-    } else {
-        way = env->mmu_way_next[set];
-        env->mmu_way_next[set] = (way + 1) & (ARC_MMU_TLB_WAYS - 1);
+    if (i == first + ARC_MMU_TLB_WAYS) {
+        i = first + env->mmu_victim++ % ARC_MMU_TLB_WAYS;
+
+        /* Also drop the evicted entry from the uTLBs */
+        arc_mmu_flush_page(env, arc_mmu_vpn(env->mmu_tlb[i].pd0));
     }
 
-    base[way].pd0 = pd0;
-    base[way].pd1 = pd1;
+    env->mmu_tlb[i].pd0 = pd0;
+    env->mmu_tlb[i].pd1 = env->aux_mmu_tlbpd1;
 
     qemu_log_mask(CPU_LOG_MMU,
                   "arc: mmu: TLBInsert: vpn=0x%08x asid=0x%02x pd1=0x%08x -> index=%u (%s)\n",
-                  vpn, asid, pd1, set * ARC_MMU_TLB_WAYS + way,
-                  matched >= 0 ? "replaced" : "allocated");
+                  arc_mmu_vpn(pd0), FIELD_EX32(pd0, AUX_MMU_TLBPD0, A),
+                  env->aux_mmu_tlbpd1, i, deleted < 0 ? "allocated" : "replaced");
 
-    /*
-     * Report the chosen index. When the entry did not replace an existing
-     * match the hardware sets the error flag (a freshly allocated slot).
-     */
-    arc_mmu_tlbindex_result(env, set * ARC_MMU_TLB_WAYS + way, matched < 0);
+    /* The error flag is set when the new entry did not replace any entry */
+    arc_mmu_tlbindex_result(env, i, deleted < 0);
 }
 
 /* Invalidate every entry matching the VPN/ASID staged in TLBPD0 */
 static void arc_mmu_cmd_delete(CPUARCState *env)
 {
     uint32_t pd0 = env->aux_mmu_tlbpd0;
-    uint32_t vpn = arc_mmu_vpn(pd0);
-    uint32_t asid = FIELD_EX32(pd0, AUX_MMU_TLBPD0, A);
-    uint32_t set = arc_mmu_set_of(vpn);
-    arc_mmu_tlb_entry_t *base = &env->mmu_tlb[set * ARC_MMU_TLB_WAYS];
-    int found = -1, way;
-
-    /* See arc_mmu_cmd_insert: a full flush keeps both 4 KiB halves coherent */
-    tlb_flush(env_cpu(env));
-
-    for (way = 0; way < ARC_MMU_TLB_WAYS; way++) {
-        if (arc_mmu_entry_matches(base[way].pd0, vpn, asid)) {
-            base[way].pd0 &= ~R_AUX_MMU_TLBPD0_V_MASK;
-            found = set * ARC_MMU_TLB_WAYS + way;
-        }
-    }
+    int deleted = arc_mmu_delete_matches(env, pd0);
 
     qemu_log_mask(CPU_LOG_MMU,
                   "arc: mmu: TLBDelete: vpn=0x%08x asid=0x%02x -> %s index=%u\n",
-                  vpn, asid, (found < 0) ? "no match" : "deleted",
-                  (found < 0) ? 0 : found);
+                  arc_mmu_vpn(pd0), FIELD_EX32(pd0, AUX_MMU_TLBPD0, A),
+                  deleted < 0 ? "no match" : "deleted", deleted < 0 ? 0 : deleted);
 
-    arc_mmu_tlbindex_result(env, (found < 0) ? 0 : found, found < 0);
+    /* If nothing was deleted, the error flag is set and the index is 0 */
+    arc_mmu_tlbindex_result(env, deleted < 0 ? 0 : deleted, deleted < 0);
 }
 
 /*
@@ -426,7 +391,10 @@ void arc_aux_pid_write(CPUARCState *env, target_ulong value, uintptr_t retaddr)
                   "arc: mmu: PID write: enabled=%d asid=0x%02x at pc=0x%08x\n",
                   env->aux_mmu_pid.enabled, env->aux_mmu_pid.asid, env->pc);
 
-    /* A new ASID changes the active address space, drop cached translations */
+    /*
+     * Unlike the uTLBs, QEMU's TLB is not tagged with the ASID, and it does
+     * not depend on PID.T. Drop it when the PID changes.
+     */
     tlb_flush(env_cpu(env));
 }
 
@@ -445,13 +413,12 @@ void arc_aux_tlbcommand_write(CPUARCState *env, target_ulong value, uintptr_t re
 {
     uint32_t cmd = FIELD_EX32(value, AUX_MMU_TLBCOMMAND, CMD);
 
-    qemu_log_mask(CPU_LOG_MMU, "arc: mmu: command %s (0x%x) at pc=0x%08x\n",
-                  arc_mmu_cmd_name(cmd), cmd, env->pc);
-
     switch (cmd) {
     case ARC_MMU_TLB_CMD_WRITE:
+        arc_mmu_cmd_write(env);
+        tlb_flush(env_cpu(env));
+        break;
     case ARC_MMU_TLB_CMD_WRITENI:
-        /* WRITE and WRITENI behave identically as uTLBs are not modelled */
         arc_mmu_cmd_write(env);
         break;
     case ARC_MMU_TLB_CMD_READ:
@@ -464,7 +431,7 @@ void arc_aux_tlbcommand_write(CPUARCState *env, target_ulong value, uintptr_t re
         arc_mmu_cmd_delete(env);
         break;
     case ARC_MMU_TLB_CMD_IVUTLB:
-        /* uTLBs are not modelled, nothing to invalidate */
+        tlb_flush(env_cpu(env));
         break;
     default:
         qemu_log_mask(LOG_UNIMP,

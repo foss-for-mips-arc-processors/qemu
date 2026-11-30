@@ -14,9 +14,7 @@
 #include "fpu/softfloat-types.h"
 #endif
 
-#ifdef CONFIG_USER_ONLY
 #define MMU_USER_IDX 1
-#endif
 
 #define TARGET_LONG_BITS_32 32
 #define TARGET_LONG_BITS_64 64
@@ -186,9 +184,9 @@ typedef struct CPUArchState {
     arc_aux_mmu_tlbindex_t aux_mmu_tlbindex;
     arc_aux_mmu_pid_t aux_mmu_pid;
 
-    /* Joint TLB and per-set round-robin victim selection */
+    /* Joint TLB and the round-robin victim counter of TLBInsert */
     arc_mmu_tlb_entry_t mmu_tlb[ARC_MMU_TLB_ENTRIES];
-    uint8_t mmu_way_next[ARC_MMU_TLB_SETS];
+    uint32_t mmu_victim;
 #endif
 
 #if defined(TARGET_ARCV3_64) || defined(TARGET_ARCV3_32)

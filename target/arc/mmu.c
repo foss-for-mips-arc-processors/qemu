@@ -9,7 +9,7 @@ bool arc_mmu_tlb_fill(CPUState *cs, vaddr address, int size,
                       bool probe, uintptr_t retaddr)
 {
     CPUARCState *env = cpu_env(cs);
-    bool user = (mmu_idx == 1);
+    bool user = (mmu_idx == MMU_USER_IDX);
     hwaddr paddr;
     int prot;
     ARCMMUTranslateResult result;
