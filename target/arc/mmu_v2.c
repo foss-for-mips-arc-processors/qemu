@@ -10,6 +10,8 @@
 /* TODO: Implement super pages */
 /* TODO: Implement Shared ASID */
 /* TODO: Implement different MMU modes */
+/* TODO: Implement TLBProbe command */
+/* TODO: Implement TLBGetIndex command */
 
 /*
  * Helpers operating on packed page descriptors and the TLB array.
