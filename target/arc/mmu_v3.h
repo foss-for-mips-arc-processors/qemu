@@ -9,7 +9,7 @@
  * bits[1:0]   TYPE     00 invalid, 11 table
  * bits[62:59] APnxt, UXNnxt, KXNnxt  restrictions on later levels
  */
-FIELD(ARC_MMU_PTE_TABLE, TYPE,    0,  2)
+FIELD(ARC_MMU_PTE_TABLE, TYPE,     0,  2)
 FIELD(ARC_MMU_PTE_TABLE, KXN_NXT, 59,  1)
 FIELD(ARC_MMU_PTE_TABLE, UXN_NXT, 60,  1)
 FIELD(ARC_MMU_PTE_TABLE, AP_NXT,  61,  2)
@@ -33,13 +33,6 @@ enum {
     ARC_MMU_PTE_TYPE_BLOCK   = 0x1,
     ARC_MMU_PTE_TYPE_TABLE   = 0x3,
 };
-
-/*
- * Root and PTE output addresses are not a descriptor field. Extract
- * bits [pa_bits-1 : alignment] from the RTP or PTE word. MMUv32 uses
- * a 40-bit PA and MMUv48 uses a 48-bit PA. MMUv52 is not supported
- * because TARGET_PHYS_ADDR_SPACE_BITS is 48.
- */
 
 target_ulong arc_aux_mmu_tlb_data0_read(CPUARCState *env, uintptr_t retaddr);
 void arc_aux_mmu_tlb_data0_write(CPUARCState *env, target_ulong value, uintptr_t retaddr);
@@ -65,8 +58,6 @@ void arc_aux_mmu_mem_attr_write(CPUARCState *env, target_ulong value, uintptr_t 
 
 #else
 
-target_ulong arc_aux_memseg_read(CPUARCState *env, uintptr_t retaddr);
-void arc_aux_memseg_write(CPUARCState *env, target_ulong value, uintptr_t retaddr);
 target_ulong arc_aux_mmu_rtp0lo_read(CPUARCState *env, uintptr_t retaddr);
 void arc_aux_mmu_rtp0lo_write(CPUARCState *env, target_ulong value, uintptr_t retaddr);
 target_ulong arc_aux_mmu_rtp0hi_read(CPUARCState *env, uintptr_t retaddr);
