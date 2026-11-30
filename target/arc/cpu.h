@@ -187,6 +187,7 @@ typedef struct CPUArchState {
     /* Joint TLB and the round-robin victim counter of TLBInsert */
     arc_mmu_tlb_entry_t mmu_tlb[ARC_MMU_TLB_ENTRIES];
     uint32_t mmu_victim;
+    uint32_t mmu_last_deleted_index; /* the last entry deleted by TLBInsert/TLBDelete */
 #endif
 
 #if defined(TARGET_ARCV3_64) || defined(TARGET_ARCV3_32)

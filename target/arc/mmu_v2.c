@@ -224,10 +224,11 @@ static void arc_mmu_flush_page(CPUARCState *env, uint32_t vpn)
 }
 
 /* Report the outcome of a TLB command through TLBIndex */
-static void arc_mmu_tlbindex_result(CPUARCState *env, uint32_t index, bool error)
+static void arc_mmu_tlbindex_result(CPUARCState *env, uint32_t index,
+                                    bool error, uint32_t rc)
 {
     env->aux_mmu_tlbindex.index = index;
-    env->aux_mmu_tlbindex.rc = 0;
+    env->aux_mmu_tlbindex.rc = rc;
     env->aux_mmu_tlbindex.error = error;
 }
 
@@ -242,7 +243,7 @@ static arc_mmu_tlb_entry_t *arc_mmu_indexed_entry(CPUARCState *env)
     if (index >= ARC_MMU_TLB_ENTRIES) {
         qemu_log_mask(CPU_LOG_MMU,
                       "arc: mmu: TLBIndex=%u is out of range\n", index);
-        arc_mmu_tlbindex_result(env, 0, true);
+        arc_mmu_tlbindex_result(env, 0, true, ARC_MMU_TLBINDEX_RC_NORMAL);
         return NULL;
     }
 
@@ -286,33 +287,47 @@ static void arc_mmu_cmd_read(CPUARCState *env)
                   env->aux_mmu_tlbindex.index, entry->pd0, entry->pd1);
 
     /* A successful read clears the error flag and result code */
-    arc_mmu_tlbindex_result(env, env->aux_mmu_tlbindex.index, false);
+    arc_mmu_tlbindex_result(env, env->aux_mmu_tlbindex.index, false,
+                            ARC_MMU_TLBINDEX_RC_NORMAL);
 }
 
 /*
- * Invalidate every JTLB entry matching the VPN and ASID of the given TLBPD0,
- * and the uTLB entries of the page. Return the index of the last deleted
- * JTLB entry, or -1 if nothing was deleted.
+ * Invalidate every JTLB entry matched by the given TLBPD0, and the uTLB
+ * entries of the page. A global TLBPD0 matches every entry of its page,
+ * whatever its ASID. A non-global TLBPD0 matches the entries a lookup with
+ * its ASID would use. Return the number of deleted JTLB entries and save
+ * the index of the last one in env->mmu_last_deleted_index.
  */
 static int arc_mmu_delete_matches(CPUARCState *env, uint32_t pd0)
 {
     uint32_t vpn = arc_mmu_vpn(pd0);
     uint32_t asid = FIELD_EX32(pd0, AUX_MMU_TLBPD0, A);
+    bool global = pd0 & R_AUX_MMU_TLBPD0_G_MASK;
     uint32_t first = arc_mmu_get_first_index_of_set(vpn);
-    int deleted = -1;
+    int deleted = 0;
 
     /* An invalid TLBPD0 does not match any entry */
     if (!(pd0 & R_AUX_MMU_TLBPD0_V_MASK)) {
-        return -1;
+        return 0;
     }
 
     /* The uTLB entries are deleted even if the page is not in the JTLB */
     arc_mmu_flush_page(env, vpn);
 
     for (uint32_t i = first; i < first + ARC_MMU_TLB_WAYS; i++) {
-        if (arc_mmu_entry_matches(env->mmu_tlb[i].pd0, vpn, asid)) {
+        uint32_t pd0_stored = env->mmu_tlb[i].pd0;
+        bool matches;
+
+        if (global) {
+            matches = (pd0_stored & R_AUX_MMU_TLBPD0_V_MASK) && arc_mmu_vpn(pd0_stored) == vpn;
+        } else {
+            matches = arc_mmu_entry_matches(pd0_stored, vpn, asid);
+        }
+
+        if (matches) {
             env->mmu_tlb[i].pd0 &= ~R_AUX_MMU_TLBPD0_V_MASK;
-            deleted = i;
+            env->mmu_last_deleted_index = i;
+            deleted++;
         }
     }
 
@@ -329,7 +344,7 @@ static void arc_mmu_cmd_insert(CPUARCState *env)
 
     /* An invalid TLBPD0 is not inserted and nothing is deleted */
     if (!(pd0 & R_AUX_MMU_TLBPD0_V_MASK)) {
-        arc_mmu_tlbindex_result(env, 0, true);
+        arc_mmu_tlbindex_result(env, 0, true, ARC_MMU_TLBINDEX_RC_NORMAL);
         return;
     }
 
@@ -353,12 +368,19 @@ static void arc_mmu_cmd_insert(CPUARCState *env)
     env->mmu_tlb[i].pd1 = env->aux_mmu_tlbpd1;
 
     qemu_log_mask(CPU_LOG_MMU,
-                  "arc: mmu: TLBInsert: vpn=0x%08x asid=0x%02x pd1=0x%08x -> index=%u (%s)\n",
+                  "arc: mmu: TLBInsert: vpn=0x%08x asid=0x%02x%s pd1=0x%08x -> index=%u (replaced %d)\n",
                   arc_mmu_vpn(pd0), FIELD_EX32(pd0, AUX_MMU_TLBPD0, A),
-                  env->aux_mmu_tlbpd1, i, deleted < 0 ? "allocated" : "replaced");
+                  (pd0 & R_AUX_MMU_TLBPD0_G_MASK) ? " global" : "",
+                  env->aux_mmu_tlbpd1, i, deleted);
 
-    /* The error flag is set when the new entry did not replace any entry */
-    arc_mmu_tlbindex_result(env, i, deleted < 0);
+    /*
+     * The error flag is set unless exactly one entry was replaced, and RC
+     * tells that several entries matched. The index is the new entry, as in
+     * nSIM (the PRM says 0 when several entries matched).
+     */
+    arc_mmu_tlbindex_result(env, i, deleted != 1,
+                            deleted > 1 ? ARC_MMU_TLBINDEX_RC_MULTIPLE
+                                        : ARC_MMU_TLBINDEX_RC_NORMAL);
 }
 
 /* Invalidate every entry matching the VPN/ASID staged in TLBPD0 */
@@ -368,12 +390,19 @@ static void arc_mmu_cmd_delete(CPUARCState *env)
     int deleted = arc_mmu_delete_matches(env, pd0);
 
     qemu_log_mask(CPU_LOG_MMU,
-                  "arc: mmu: TLBDelete: vpn=0x%08x asid=0x%02x -> %s index=%u\n",
+                  "arc: mmu: TLBDelete: vpn=0x%08x asid=0x%02x%s -> deleted %d\n",
                   arc_mmu_vpn(pd0), FIELD_EX32(pd0, AUX_MMU_TLBPD0, A),
-                  deleted < 0 ? "no match" : "deleted", deleted < 0 ? 0 : deleted);
+                  (pd0 & R_AUX_MMU_TLBPD0_G_MASK) ? " global" : "", deleted);
 
-    /* If nothing was deleted, the error flag is set and the index is 0 */
-    arc_mmu_tlbindex_result(env, deleted < 0 ? 0 : deleted, deleted < 0);
+    if (deleted == 1) {
+        arc_mmu_tlbindex_result(env, env->mmu_last_deleted_index, false,
+                                ARC_MMU_TLBINDEX_RC_NORMAL);
+    } else {
+        /* No match or several matches: the error flag is set, the index is 0 */
+        arc_mmu_tlbindex_result(env, 0, true,
+                                deleted > 1 ? ARC_MMU_TLBINDEX_RC_MULTIPLE
+                                            : ARC_MMU_TLBINDEX_RC_NORMAL);
+    }
 }
 
 /*

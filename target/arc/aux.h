@@ -736,6 +736,9 @@ FIELD(AUX_MMU_TLBINDEX, INDEX,  0, 13)
 FIELD(AUX_MMU_TLBINDEX, RC,    28,  3)
 FIELD(AUX_MMU_TLBINDEX, E,     31,  1)
 
+#define ARC_MMU_TLBINDEX_RC_NORMAL   0x0 /* normal operation */
+#define ARC_MMU_TLBINDEX_RC_MULTIPLE 0x4 /* TLBInsert/TLBDelete matched several entries */
+
 typedef struct {
     uint32_t index;
     uint32_t rc;    /* result code, set by hardware */
