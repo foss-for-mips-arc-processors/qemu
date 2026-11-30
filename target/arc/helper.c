@@ -186,6 +186,7 @@ void arc_cpu_do_interrupt(CPUState *cs)
     case ARC_EXCP_ILLEGAL_INSTRUCTION:
         env->aux_eret = env->pc;
         env->aux_ecr.vector_number = ARC_EXCP_CLASS_INSTRUCTION_ERROR;
+        env->aux_ecr.parameter = env->excp_parameter;
         env->aux_efa = env->pc;
 
         break;
