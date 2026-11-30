@@ -86,8 +86,12 @@ static inline void arc_aux_stub_write(CPUARCState *env, target_ulong value, uint
 {
 }
 
-#ifdef TARGET_ARCV2
-/* Ignore MEMSEG; PAE is not implemented. */
+#ifndef TARGET_ARCV3_64
+/*
+ * MEMSEG holds the upper physical address bits: for PAE on ARCv2, for
+ * debugger accesses to the 40-bit physical memory on HS5x. Neither is
+ * implemented, so MEMSEG must stay 0.
+ */
 static target_ulong arc_aux_memseg_read(CPUARCState *env, uintptr_t retaddr)
 {
     return 0;
@@ -96,7 +100,7 @@ static target_ulong arc_aux_memseg_read(CPUARCState *env, uintptr_t retaddr)
 static void arc_aux_memseg_write(CPUARCState *env, target_ulong value, uintptr_t retaddr)
 {
     if (value != 0) {
-        qemu_log_mask(LOG_GUEST_ERROR, "arc: aux: PAE is not implemented yer");
+        qemu_log_mask(LOG_GUEST_ERROR, "arc: aux: MEMSEG is not implemented\n");
         g_assert_not_reached();
     }
 }
