@@ -32,8 +32,4 @@ bool arc_mmu_tlb_fill(CPUState *cs, vaddr address, int size,
                       MMUAccessType access_type, int mmu_idx,
                       bool probe, uintptr_t retaddr);
 
-/* Saves a physical address in paddr. Return false in case of a TLB miss. */
-bool arc_mmu_get_paddr(CPUARCState *env, target_ulong vaddr,
-                       MMUAccessType access_type, hwaddr *paddr);
-
 #endif

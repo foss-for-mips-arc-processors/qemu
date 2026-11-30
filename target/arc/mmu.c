@@ -29,16 +29,6 @@ bool arc_mmu_tlb_fill(CPUState *cs, vaddr address, int size,
     arc_mmu_raise(env, result, access_type, address, retaddr);
 }
 
-bool arc_mmu_get_paddr(CPUARCState *env, target_ulong vaddr,
-                       MMUAccessType access_type, hwaddr *paddr)
-{
-    int prot;
-    bool user = arc_in_user_mode(env);
-
-    return arc_mmu_translate(env, vaddr, access_type, user, false, paddr, &prot)
-           == ARC_MMU_TRANSLATE_OK;
-}
-
 hwaddr arc_cpu_get_phys_page_debug(CPUState *cs, vaddr addr)
 {
     CPUARCState *env = cpu_env(cs);

@@ -4,9 +4,7 @@
 #include "accel/tcg/cpu-ldst.h"
 #include "accel/tcg/probe.h"
 #include "exec/translation-block.h"
-#ifndef CONFIG_USER_ONLY
-#include "mmu.h"
-#endif
+#include "exec/target_page.h"
 
 static void arc_check_atomic_align(CPUARCState *env, target_ulong addr,
                                    uint32_t align, uintptr_t ra)
@@ -17,24 +15,22 @@ static void arc_check_atomic_align(CPUARCState *env, target_ulong addr,
     }
 }
 
+/* Return a physical address for a virtual address */
 static hwaddr arc_atomic_paddr(CPUARCState *env, target_ulong addr,
                                MMUAccessType type, int size, uintptr_t ra)
 {
-    int mmu_idx = env->aux_status32.user_mode;
-#ifndef CONFIG_USER_ONLY
-    hwaddr paddr;
-    bool ok;
-#endif
-
+    int mmu_idx = cpu_mmu_index(env_cpu(env), false);
+#ifdef CONFIG_USER_ONLY
     probe_access(env, addr, size, type, mmu_idx, ra);
 
-#ifdef CONFIG_USER_ONLY
     return addr;
 #else
-    ok = arc_mmu_get_paddr(env, addr, type, &paddr);
-    assert(ok);
+    CPUTLBEntryFull *full;
+    void *host;
 
-    return paddr;
+    probe_access_full(env, addr, size, type, mmu_idx, false, &host, &full, ra);
+
+    return full->phys_addr | (addr & ~TARGET_PAGE_MASK);
 #endif
 }
 
