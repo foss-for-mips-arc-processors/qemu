@@ -447,11 +447,11 @@ static arc_aux_record_t aux_records[] = {
     {"AUX_IRQ_CTRL",         0x00E, ARC_AUX_PERM_RW, arc_aux_irq_ctrl_read,             arc_aux_irq_ctrl_write},
 
     /* Instruction cache registers */
-    {"IC_IVIC",              0x010, ARC_AUX_PERM_W,  NULL,                              arc_aux_ic_ivic_write},
+    {"IC_IVIC",              0x010, ARC_AUX_PERM_W,  NULL,                              arc_aux_stub_write},
     {"IC_CTRL",              0x011, ARC_AUX_PERM_RW, arc_aux_ic_ctrl_read,              arc_aux_ic_ctrl_write},
-    {"IC_IVIR",              0x016, ARC_AUX_PERM_W,  NULL,                              arc_aux_ic_ivir_write},
+    {"IC_IVIR",              0x016, ARC_AUX_PERM_W,  NULL,                              arc_aux_stub_write},
     {"IC_ENDR",              0x017, ARC_AUX_PERM_RW, arc_aux_ic_endr_read,              arc_aux_ic_endr_write},
-    {"IC_IVIL",              0x019, ARC_AUX_PERM_W,  NULL,                              arc_aux_ic_ivil_write},
+    {"IC_IVIL",              0x019, ARC_AUX_PERM_W,  NULL,                              arc_aux_stub_write},
     {"IC_PTAG",              0x01E, ARC_AUX_PERM_RW, arc_aux_ic_ptag_read,              arc_aux_ic_ptag_write},
     {"IC_PTAG_HI",           0x01F, ARC_AUX_PERM_RW, arc_aux_ic_ptag_hi_read,           arc_aux_ic_ptag_hi_write},
 
@@ -462,10 +462,12 @@ static arc_aux_record_t aux_records[] = {
     {"AUX_IRQ_ACT",          0x043, ARC_AUX_PERM_RW, arc_aux_irq_act_read,              arc_aux_irq_act_write},
 
     /* Data cache registers */
-    {"DC_IVDC",              0x047, ARC_AUX_PERM_W,  NULL,                              arc_aux_dc_ivdc_write},
+    {"DC_IVDC",              0x047, ARC_AUX_PERM_W,  NULL,                              arc_aux_stub_write},
     {"DC_CTRL",              0x048, ARC_AUX_PERM_RW, arc_aux_dc_ctrl_read,              arc_aux_dc_ctrl_write},
-    {"DC_IVDL",              0x04A, ARC_AUX_PERM_W,  NULL,                              arc_aux_dc_ivdl_write},
-    {"DC_STARTR",            0x04D, ARC_AUX_PERM_W,  NULL,                              arc_aux_dc_startr_write},
+    {"DC_IVDL",              0x04A, ARC_AUX_PERM_W,  NULL,                              arc_aux_stub_write},
+    {"DC_FLSH",              0x04B, ARC_AUX_PERM_W,  NULL,                              arc_aux_stub_write},
+    {"DC_FLDL",              0x04C, ARC_AUX_PERM_W,  NULL,                              arc_aux_stub_write},
+    {"DC_STARTR",            0x04D, ARC_AUX_PERM_W,  NULL,                              arc_aux_stub_write},
     {"DC_ENDR",              0x04E, ARC_AUX_PERM_RW, arc_aux_dc_endr_read,              arc_aux_dc_endr_write},
 #if defined(TARGET_ARCV3_64) || defined(TARGET_ARCV3_32)
     {"HW_PF_CTRL",           0x04F, ARC_AUX_PERM_RW, arc_aux_hw_pf_ctrl_read,           arc_aux_hw_pf_ctrl_write},
