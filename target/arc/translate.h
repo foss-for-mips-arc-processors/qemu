@@ -38,6 +38,9 @@
 #define DISAS_JUMP_COND     DISAS_TARGET_3
 
 static TCGv cpu_gpr[ARC_REGNUM_END];
+#if defined(TARGET_ARCV3_64) || defined(TARGET_ARCV3_32)
+static TCGv_i64 cpu_fpr[ARC_NR_OF_FPRS];
+#endif
 static TCGv cpu_pc;
 static TCGv_i32 cpu_DEf;
 static TCGv_i32 cpu_Zf;

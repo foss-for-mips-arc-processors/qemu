@@ -113,10 +113,14 @@ typedef enum {
 #define ARC_MAX_NR_OF_PRIORITIES 16
 #define ARC_NR_OF_TIMERS 2
 #define ARC_MAX_NR_OF_RF_BANKS 8
+#define ARC_NR_OF_FPRS 32
 
 typedef struct CPUArchState {
     target_ulong gpr_banks[ARC_MAX_NR_OF_RF_BANKS][ARC_REGNUM_END];
     target_ulong gpr[ARC_REGNUM_END];
+#if defined(TARGET_ARCV3_64) || defined(TARGET_ARCV3_32)
+    uint64_t fpr[ARC_NR_OF_FPRS];
+#endif
     target_ulong pc;
 
     arc_aux_status_t aux_status32;

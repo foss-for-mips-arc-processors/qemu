@@ -217,6 +217,19 @@ void arc_translate_init(void)
         cpu_gpr[i] = tcg_global_mem_new(tcg_env, offsetof(CPUARCState, gpr[i]), regnames[i]);
     }
 
+#if defined(TARGET_ARCV3_64) || defined(TARGET_ARCV3_32)
+    static const char *const fpr_names[ARC_NR_OF_FPRS] = {
+        "f0",  "f1",  "f2",  "f3",  "f4",  "f5",  "f6",  "f7",
+        "f8",  "f9",  "f10", "f11", "f12", "f13", "f14", "f15",
+        "f16", "f17", "f18", "f19", "f20", "f21", "f22", "f23",
+        "f24", "f25", "f26", "f27", "f28", "f29", "f30", "f31",
+    };
+
+    for (int i = 0; i < ARC_NR_OF_FPRS; i++) {
+        cpu_fpr[i] = tcg_global_mem_new_i64(tcg_env, offsetof(CPUARCState, fpr[i]), fpr_names[i]);
+    }
+#endif
+
     cpu_pc = tcg_global_mem_new(tcg_env, offsetof(CPUARCState, pc), "pc");
     cpu_DEf = tcg_global_mem_new_i32(tcg_env, offsetof(CPUARCState, aux_status32.delay_slot_pending), "DEf");
     cpu_Zf = tcg_global_mem_new_i32(tcg_env, offsetof(CPUARCState, aux_status32.zero_flag), "Zf");
