@@ -168,10 +168,12 @@
     test_sub64 1, 0, 0, 0, 1, 0, 0
     test_sub64 0, 0, 1, 0, 0xffffffff, 0, F_N | F_C
 
-    /* sub_s a, b, c */
+#ifndef __ARCEM__
+    /* GAS does not recognize these instructions for ARC EM */
     test_rrr sub_s, r3, r1, r2, 100, 23, F_ZNCV, 77, F_ZNCV
     test_rrr sub_s, r3, r1, r2, 5, 10, F_ZNCV, 0xfffffffb, F_ZNCV
     test_rrr sub_s, r14, r12, r13, 0x1000, 0x100, F_ZNCV, 0xf00, F_ZNCV
+#endif
 
     /* sub_s b, b, c */
     test_rrr sub_s, r1, r1, r2, 100, 23, F_ZNCV, 77, F_ZNCV

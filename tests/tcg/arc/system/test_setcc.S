@@ -7,6 +7,9 @@
 
     test_begin
 
+/* GAS does not recognize these instructions for ARC EM */
+#ifndef __ARCEM__
+
     /* ===== SETEQ: a = (b == c) ? 1 : 0 ===== */
     /* seteq a, b, c */
     test_rrr seteq, r0, r1, r2, 5, 5, F_ZNCV, 1, F_ZNCV
@@ -248,5 +251,6 @@
     test_rrr setgt.mi, r0, r0, r2, 3, 2, F_N, 1, F_N
     test_rrr setgt.mi, r0, r0, r2, 3, 2, 0, 3, 0
 
+#endif
 
     test_end

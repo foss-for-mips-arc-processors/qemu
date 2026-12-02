@@ -128,9 +128,11 @@
     test_rri add_s, r13, r12, 4, 0x1000, F_ZNCV, 0x1004, F_ZNCV
 #endif
 
-    /* add_s r0, b, u6 and add_s r1, b, u6 */
+#ifndef __ARCEM__
+    /* GAS does not recognize these instructions for ARC EM */
     test_rri add_s, r0, r2, 42, 100, F_ZNCV, 142, F_ZNCV
     test_rri add_s, r1, r12, 63, 0x100, F_ZNCV, 0x13f, F_ZNCV
+#endif
 
     /* add_s b, sp, u7 */
     test_rri ADD_S_SP, r1, sp, 0, 0x10000, F_ZNCV, 0x10000, F_ZNCV
