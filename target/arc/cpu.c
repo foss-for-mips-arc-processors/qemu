@@ -127,7 +127,14 @@ static void arc_restore_state_to_opc(CPUState *cs,
 #ifndef CONFIG_USER_ONLY
 static bool arc_cpu_has_work(CPUState *cs)
 {
-    return cs->interrupt_request & CPU_INTERRUPT_HARD;
+    ARCCPU *cpu = ARC_CPU(cs);
+    uint32_t irq_number;
+
+    /*
+     * It will return false for halted state or when there are not
+     * pending enabled interrupts.
+     */
+    return arc_find_irq_to_serve(&cpu->env, &irq_number);
 }
 #endif
 

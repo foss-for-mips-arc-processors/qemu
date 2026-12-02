@@ -155,18 +155,14 @@ void arc_enter_firq(ARCCPU *cpu)
     env->atomic_lf = 0;
 }
 
-bool arc_cpu_exec_interrupt(CPUState *cs, int interrupt_request)
+/*
+ * Returns true and the number of the IRQ to serve if the processor is
+ * interrupted right now.
+ */
+bool arc_find_irq_to_serve(CPUARCState *env, uint32_t *irq_number)
 {
-    ARCCPU *cpu = ARC_CPU(cs);
-    CPUARCState *env = &cpu->env;
     target_ulong priorities_pending = arc_get_irq_priority_pending(env, true);
 
-    /* It must be a hard interrupt */
-    if (!(interrupt_request & CPU_INTERRUPT_HARD)) {
-        return false;
-    }
-
-    /* CPU is not halted, interrupts are enabled and it's not handling an exception */
     if (env->aux_status32.halt || !env->aux_status32.enable_interrupt || env->aux_status32.exception_state || env->aux_status32.delay_slot_pending) {
         return false;
     }
@@ -182,23 +178,35 @@ bool arc_cpu_exec_interrupt(CPUState *cs, int interrupt_request)
     }
 
     /* Find the first IRQ to serve */
-    bool found = false;
-    uint32_t irq_number = 0;
-    arc_aux_irq_status_t *banked_irq = NULL;
-
-    for (int priority = 0; !found && priority <= env->aux_status32.interrupt_priority; priority++) {
-        for (irq_number = ARC_FIRST_INTERRUPT_NR; irq_number <= ARC_LAST_INTERRUPT_NR; irq_number++) {
-            banked_irq = &env->aux_irq_bank[irq_number];
+    for (int priority = 0; priority <= env->aux_status32.interrupt_priority; priority++) {
+        for (uint32_t i = ARC_FIRST_INTERRUPT_NR; i <= ARC_LAST_INTERRUPT_NR; i++) {
+            arc_aux_irq_status_t *banked_irq = &env->aux_irq_bank[i];
             if (banked_irq->priority == priority && banked_irq->enable && banked_irq->pending) {
-                found = true;
-                break;
+                *irq_number = i;
+                return true;
             }
         }
     }
 
-    if (!found) {
+    return false;
+}
+
+bool arc_cpu_exec_interrupt(CPUState *cs, int interrupt_request)
+{
+    ARCCPU *cpu = ARC_CPU(cs);
+    CPUARCState *env = &cpu->env;
+    uint32_t irq_number;
+
+    /* It must be a hard interrupt */
+    if (!(interrupt_request & CPU_INTERRUPT_HARD)) {
         return false;
     }
+
+    if (!arc_find_irq_to_serve(env, &irq_number)) {
+        return false;
+    }
+
+    arc_aux_irq_status_t *banked_irq = &env->aux_irq_bank[irq_number];
 
     qemu_log_mask(CPU_LOG_INT, "arc: irq: start handling irq=%u pc=" TARGET_FMT_lx "\n", irq_number, env->pc);
 
