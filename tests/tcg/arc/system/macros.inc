@@ -172,3 +172,202 @@ fail:
     check_flags \fout
     check   \c, \cval
 .endm
+
+/*
+ * Branches and jumps
+ *
+ * A check runs a branch (or a jump) that goes over a "skipped" marker to a
+ * "taken" marker. r0 is the marker, so tests must not use r0 as an operand.
+ * The check verifies the result, that the flags did not change, and for
+ * the branches with a link (BL, JL, JLI) the value of blink: the address
+ * after the branch or its delay slot if the branch is taken, and an
+ * unchanged blink if it is not taken. Every check also verifies the
+ * delay slot. If "align" is set, the branch is 4-byte aligned, for
+ * 16-bit BL_S and JL_S.
+ */
+
+#define TAKEN        0xdead
+#define SKIPPED      0xbeef
+#define BLINK_POISON 0x12345678
+
+.macro _br_run pre, insn, label, exp, fin, slot, link, align
+    .if \link
+    mov     blink, BLINK_POISON
+    .endif
+    \pre
+    .if \align
+    .p2align 2
+    .endif
+    \insn
+    \slot
+.Lr\@:
+    mov     r0, SKIPPED
+    b       .Ld\@
+    .p2align 2
+\label:
+    mov     r0, TAKEN
+.Ld\@:
+    .ifnb \fin
+    check_flags \fin
+    .endif
+    .if \link
+    .if \exp == TAKEN
+    check   blink, .Lr\@
+    .else
+    check   blink, BLINK_POISON
+    .endif
+    .endif
+    check   r0, \exp
+.endm
+
+/* insn target: B, BL, DBNZ and so on. The target is added to insn. */
+.macro test_br insn, exp, fin=F_ZNCV, slot=, link=0, align=0
+    _br_run "set_flags \fin", "\insn .Lt\@", .Lt\@, \exp, \fin, "\slot", \link, \align
+.endm
+
+/* insn @target: J and JL with a LIMM target */
+.macro test_ja insn, exp, fin=F_ZNCV, slot=, link=0, align=0
+    _br_run "set_flags \fin", "\insn @.Lt\@", .Lt\@, \exp, \fin, "\slot", \link, \align
+.endm
+
+/* insn [reg]: J and JL, the target is loaded into reg */
+.macro test_jr insn, reg, exp, fin=F_ZNCV, slot=, link=0, align=0
+    mov     \reg, .Lt\@
+    _br_run "set_flags \fin", "\insn [\reg]", .Lt\@, \exp, \fin, "\slot", \link, \align
+.endm
+
+/* insn b, c, target: BRcc and BBITn with two registers */
+.macro test_br_rr insn, b, c, bval, cval, exp, fin=F_ZNCV, slot=
+    mov     \b, \bval
+    mov     \c, \cval
+    test_br "\insn \b, \c,", \exp, \fin, "\slot"
+    check   \b, \bval
+    check   \c, \cval
+.endm
+
+/* insn b, imm, target: imm is u6 or a LIMM */
+.macro test_br_ri insn, b, imm, bval, exp, fin=F_ZNCV, slot=
+    mov     \b, \bval
+    test_br "\insn \b, \imm,", \exp, \fin, "\slot"
+    check   \b, \bval
+.endm
+
+/* insn imm, c, target: imm is a LIMM in the b operand */
+.macro test_br_ir insn, imm, c, cval, exp, fin=F_ZNCV, slot=
+    mov     \c, \cval
+    test_br "\insn \imm, \c,", \exp, \fin, "\slot"
+    check   \c, \cval
+.endm
+
+/* insn target after "sub.f r3, b, c", the flags are from the subtraction */
+.macro test_sub_br insn, bval, cval, exp
+    mov     r1, \bval
+    mov     r2, \cval
+    _br_run "sub.f r3, r1, r2", "\insn .Lt\@", .Lt\@, \exp, , , 0, 0
+.endm
+
+/*
+ * Branches and jumps with every condition code. "cond" is true if the
+ * branch is taken, it is an expression of the flags cZ, cN, cC and cV. It
+ * is checked with all 16 combinations of the flags. The mnemonic is prefix,
+ * cc and suffix: "b." "eq" "" is b.eq and "b" "eq" "_s" is beq_s. If reg is
+ * set, it is a jump, for example "j." "eq" "" and r13 is j.eq [r13].
+ */
+.macro test_cc_all prefix, cc, suffix, cond, slot=, link=0, align=0, reg=
+    .set _f, 0
+    .rept 16
+    .set cZ, (_f >> 3) & 1
+    .set cN, (_f >> 2) & 1
+    .set cC, (_f >> 1) & 1
+    .set cV, _f & 1
+    .if \cond
+    _test_cc_one \prefix\cc\suffix, TAKEN, (_f << 8), "\slot", \link, \align, \reg
+    .else
+    _test_cc_one \prefix\cc\suffix, SKIPPED, (_f << 8), "\slot", \link, \align, \reg
+    .endif
+    .set _f, _f + 1
+    .endr
+.endm
+
+.macro _test_cc_one insn, exp, fin, slot, link, align, reg
+    .ifb \reg
+    test_br \insn, \exp, \fin, "\slot", \link, \align
+    .else
+    test_jr \insn, \reg, \exp, \fin, "\slot", \link, \align
+    .endif
+.endm
+
+/* Run test_cc_all for all the condition codes */
+.macro test_all_cc macro, prefix, suffix, slot=, link=0, reg=
+    \macro \prefix, eq, \suffix, "cZ == 1", "\slot", \link, reg=\reg
+    \macro \prefix, ne, \suffix, "cZ == 0", "\slot", \link, reg=\reg
+    \macro \prefix, pl, \suffix, "cN == 0", "\slot", \link, reg=\reg
+    \macro \prefix, mi, \suffix, "cN == 1", "\slot", \link, reg=\reg
+    \macro \prefix, cs, \suffix, "cC == 1", "\slot", \link, reg=\reg
+    \macro \prefix, cc, \suffix, "cC == 0", "\slot", \link, reg=\reg
+    \macro \prefix, vs, \suffix, "cV == 1", "\slot", \link, reg=\reg
+    \macro \prefix, vc, \suffix, "cV == 0", "\slot", \link, reg=\reg
+    \macro \prefix, gt, \suffix, "(cZ == 0) && (cN == cV)", "\slot", \link, reg=\reg
+    \macro \prefix, ge, \suffix, "cN == cV", "\slot", \link, reg=\reg
+    \macro \prefix, lt, \suffix, "cN != cV", "\slot", \link, reg=\reg
+    \macro \prefix, le, \suffix, "(cZ == 1) || (cN != cV)", "\slot", \link, reg=\reg
+    \macro \prefix, hi, \suffix, "(cC == 0) && (cZ == 0)", "\slot", \link, reg=\reg
+    \macro \prefix, ls, \suffix, "(cC == 1) || (cZ == 1)", "\slot", \link, reg=\reg
+    \macro \prefix, pnz, \suffix, "(cZ == 0) && (cN == 0)", "\slot", \link, reg=\reg
+.endm
+
+/*
+ * BI idx: the entry i of a table after the instruction is
+ * "mov_s r0, 0xa0 + i; b_s done", 4 bytes. pre sets the index, exp is
+ * the value of r0 if the right entry is selected.
+ */
+.macro test_bi pre, idx, n, exp
+    mov     r0, POISON
+    \pre
+    bi      \idx
+    .set _i, 0
+    .rept \n
+    mov_s   r0, (0xa0 + _i)
+    b_s     .Ld\@
+    .set _i, _i + 1
+    .endr
+.Ld\@:
+    check   r0, \exp
+.endm
+
+/*
+ * BIH idx: the entry i of the table is "b_s pad_i", 2 bytes. The pads
+ * after the table are "mov_s r0, 0xa0 + i; b_s done".
+ */
+.macro test_bih pre, idx, n, exp
+    mov     r0, POISON
+    \pre
+    bih     \idx
+    .irp i, 0, 1, 2, 3, 4, 5, 6, 7
+    .if \i < \n
+    b_s     .Lp\@_\i
+    .endif
+    .endr
+    .irp i, 0, 1, 2, 3, 4, 5, 6, 7
+    .if \i < \n
+.Lp\@_\i:
+    mov_s   r0, (0xa0 + \i)
+    b_s     .Ld\@
+    .endif
+    .endr
+.Ld\@:
+    check   r0, \exp
+.endm
+
+/* JLI_BASE */
+.macro set_jli_base val
+    mov     r22, \val
+    sr      r22, [jli_base]
+.endm
+
+/* jli_s idx: r0 is the result of the handler of the table */
+.macro test_jli idx, exp
+    mov     r0, POISON
+    jli_s   \idx
+    check   r0, \exp
+.endm

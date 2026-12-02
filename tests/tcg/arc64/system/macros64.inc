@@ -107,3 +107,23 @@
     check_flags \fout
     checkl  \c, \cval
 .endm
+
+/*
+ * Branches with 64-bit operands
+ */
+
+/* insn b, c, target: BRccL and BBITnL with two registers */
+.macro testl_br_rr insn, b, c, bval, cval, exp, fin=F_ZNCV, slot=
+    li64    \b, \bval
+    li64    \c, \cval
+    test_br "\insn \b, \c,", \exp, \fin, "\slot"
+    checkl  \b, \bval
+    checkl  \c, \cval
+.endm
+
+/* insn b, imm, target: imm is u6 or a LIMM */
+.macro testl_br_ri insn, b, imm, bval, exp, fin=F_ZNCV, slot=
+    li64    \b, \bval
+    test_br "\insn \b, \imm,", \exp, \fin, "\slot"
+    checkl  \b, \bval
+.endm
