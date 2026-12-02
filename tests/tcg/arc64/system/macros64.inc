@@ -127,3 +127,150 @@
     test_br "\insn \b, \imm,", \exp, \fin, "\slot"
     checkl  \b, \bval
 .endm
+
+/*
+ * Loads and stores with 64-bit data, the same as test_ld and test_st in
+ * macros.inc, and the same buffers. The data registers are checked as
+ * 64-bit values, and so are the base registers. The offset registers are
+ * loaded with li64, so a negative offset is a 64-bit value.
+ */
+
+/* Fail if the 64-bit \reg is not the address \addr, a 32-bit address */
+.macro checkl_addr reg, addr
+    movl    r22, \addr
+    cmpl    \reg, r22
+    bl.ne   fail
+.endm
+
+/* insn d, [b, off]: b is read_buf + boff */
+.macro testl_ld insn, d, b, off, boff, exp, bexp=
+    li64    \d, POISON64
+    movl    \b, read_buf + \boff
+    set_flags F_ZNCV
+    \insn   \d, [\b, \off]
+    check_flags F_ZNCV
+    checkl  \d, \exp
+    .ifb \bexp
+    checkl_addr \b, read_buf + \boff
+    .else
+    checkl_addr \b, read_buf + \bexp
+    .endif
+.endm
+
+/* insn d, [b, c]: b is read_buf + boff, c is cval */
+.macro testl_ld_rr insn, d, b, c, boff, cval, exp, bexp=
+    li64    \d, POISON64
+    movl    \b, read_buf + \boff
+    li64    \c, \cval
+    set_flags F_ZNCV
+    \insn   \d, [\b, \c]
+    check_flags F_ZNCV
+    checkl  \d, \exp
+    checkl  \c, \cval
+    .ifb \bexp
+    checkl_addr \b, read_buf + \boff
+    .else
+    checkl_addr \b, read_buf + \bexp
+    .endif
+.endm
+
+/* insn src, [b, off]: b is write_buf + boff, src is val */
+.macro testl_st insn, src, b, off, boff, val, bexp=
+    li64    \src, \val
+    movl    \b, write_buf + \boff
+    set_flags F_ZNCV
+    \insn   \src, [\b, \off]
+    check_flags F_ZNCV
+    checkl  \src, \val
+    .ifb \bexp
+    checkl_addr \b, write_buf + \boff
+    .else
+    checkl_addr \b, write_buf + \bexp
+    .endif
+.endm
+
+/* insn imm, [b, off]: a store of a w6 constant or a LIMM */
+.macro testl_st_i insn, imm, b, off, boff, bexp=
+    movl    \b, write_buf + \boff
+    set_flags F_ZNCV
+    \insn   \imm, [\b, \off]
+    check_flags F_ZNCV
+    .ifb \bexp
+    checkl_addr \b, write_buf + \boff
+    .else
+    checkl_addr \b, write_buf + \bexp
+    .endif
+.endm
+
+/* Check the memory of write_buf: insn is ldl, ld, ldb, ldh... */
+.macro checkl_mem insn, off, exp
+    movl    r21, write_buf + \off
+    \insn   r21, [r21]
+    checkl  r21, \exp
+.endm
+
+/*
+ * Loads and stores of a pair of registers, LDDL and STDL. d is the first
+ * register of the pair and d1 is the second one. The data is the low and
+ * the high 64-bit values.
+ */
+
+/* insn d:d1, [b, off]: b is read_buf + boff */
+.macro testl_ldd insn, d, d1, b, off, boff, lo, hi, bexp=
+    li64    \d, POISON64
+    li64    \d1, POISON64
+    movl    \b, read_buf + \boff
+    set_flags F_ZNCV
+    \insn   \d, [\b, \off]
+    check_flags F_ZNCV
+    checkl  \d, \lo
+    checkl  \d1, \hi
+    .ifb \bexp
+    checkl_addr \b, read_buf + \boff
+    .else
+    checkl_addr \b, read_buf + \bexp
+    .endif
+.endm
+
+/* insn d:d1, [b, c]: b is read_buf + boff, c is cval */
+.macro testl_ldd_rr insn, d, d1, b, c, boff, cval, lo, hi, bexp=
+    li64    \d, POISON64
+    li64    \d1, POISON64
+    movl    \b, read_buf + \boff
+    li64    \c, \cval
+    set_flags F_ZNCV
+    \insn   \d, [\b, \c]
+    check_flags F_ZNCV
+    checkl  \d, \lo
+    checkl  \d1, \hi
+    checkl  \c, \cval
+    .ifb \bexp
+    checkl_addr \b, read_buf + \boff
+    .else
+    checkl_addr \b, read_buf + \bexp
+    .endif
+.endm
+
+/* insn s:s1, [b, off]: b is write_buf + boff */
+.macro testl_std insn, s, s1, b, off, boff, lo, hi, bexp=
+    li64    \s, \lo
+    li64    \s1, \hi
+    movl    \b, write_buf + \boff
+    set_flags F_ZNCV
+    \insn   \s, [\b, \off]
+    check_flags F_ZNCV
+    checkl  \s, \lo
+    checkl  \s1, \hi
+    .ifb \bexp
+    checkl_addr \b, write_buf + \boff
+    .else
+    checkl_addr \b, write_buf + \bexp
+    .endif
+.endm
+
+/* Run one instruction with all the flags set, the flags are not changed */
+.macro test_nf insn:vararg
+    set_flags F_ZNCV
+    \insn
+    check_flags F_ZNCV
+.endm

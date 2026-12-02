@@ -371,3 +371,131 @@ fail:
     jli_s   \idx
     check   r0, \exp
 .endm
+
+/*
+ * Loads and stores
+ *
+ * The tests use two 256-byte buffers, 8-byte aligned. define_bufs creates
+ * them after test_end:
+ *
+ *   read_buf   byte i is (i + 1) & 0xff for i < 252, so the word at 0 is
+ *              0x04030201, and the last 4 bytes are 0x00 0x80 0xfe 0xca
+ *   write_buf  zero, clear_write_buf zeroes it again
+ *
+ * The check macros set the base register and the data register, run the
+ * instruction with all the flags set and check the flags are not changed,
+ * the data register and the final value of the base register: it is
+ * unchanged unless the instruction updates it (.a, .ab) and the test gives
+ * the expected value in "bexp", an offset from the start of the buffer.
+ * The data of a store is checked in the memory with check_mem. r20 and r21
+ * are used as scratch registers.
+ */
+
+.macro define_bufs
+    .data
+    .p2align 3
+read_buf:
+    .set _i, 0
+    .rept 252
+    .byte (_i + 1) & 0xff
+    .set _i, _i + 1
+    .endr
+    .byte 0x00, 0x80, 0xfe, 0xca
+    .bss
+    .p2align 3
+write_buf:
+    .space 256
+    .text
+.endm
+
+.macro clear_write_buf
+    mov     r21, write_buf
+    mov     r20, 64
+.Lcl\@:
+    st.ab   0, [r21, 4]
+    dbnz    r20, .Lcl\@
+.endm
+
+/* insn d, [b, off]: b is read_buf + boff */
+.macro test_ld insn, d, b, off, boff, exp, bexp=
+    mov     \d, POISON
+    mov     \b, read_buf + \boff
+    set_flags F_ZNCV
+    \insn   \d, [\b, \off]
+    check_flags F_ZNCV
+    check   \d, \exp
+    .ifb \bexp
+    check   \b, read_buf + \boff
+    .else
+    check   \b, read_buf + \bexp
+    .endif
+.endm
+
+/* insn d, [b, c]: b is read_buf + boff, c is cval */
+.macro test_ld_rr insn, d, b, c, boff, cval, exp, bexp=
+    mov     \d, POISON
+    mov     \b, read_buf + \boff
+    mov     \c, \cval
+    set_flags F_ZNCV
+    \insn   \d, [\b, \c]
+    check_flags F_ZNCV
+    check   \d, \exp
+    check   \c, \cval
+    .ifb \bexp
+    check   \b, read_buf + \boff
+    .else
+    check   \b, read_buf + \bexp
+    .endif
+.endm
+
+/* insn src, [b, off]: b is write_buf + boff, src is val */
+.macro test_st insn, src, b, off, boff, val, bexp=
+    mov     \src, \val
+    mov     \b, write_buf + \boff
+    set_flags F_ZNCV
+    \insn   \src, [\b, \off]
+    check_flags F_ZNCV
+    check   \src, \val
+    .ifb \bexp
+    check   \b, write_buf + \boff
+    .else
+    check   \b, write_buf + \bexp
+    .endif
+.endm
+
+/* insn src, [b, c]: b is write_buf + boff, c is cval */
+.macro test_st_rr insn, src, b, c, boff, cval, val, bexp=
+    mov     \src, \val
+    mov     \b, write_buf + \boff
+    mov     \c, \cval
+    set_flags F_ZNCV
+    \insn   \src, [\b, \c]
+    check_flags F_ZNCV
+    check   \src, \val
+    check   \c, \cval
+    .ifb \bexp
+    check   \b, write_buf + \boff
+    .else
+    check   \b, write_buf + \bexp
+    .endif
+.endm
+
+/* insn imm, [b, off]: a store of a w6 constant */
+.macro test_st_i insn, imm, b, off, boff, bexp=
+    mov     \b, write_buf + \boff
+    set_flags F_ZNCV
+    \insn   \imm, [\b, \off]
+    check_flags F_ZNCV
+    .ifb \bexp
+    check   \b, write_buf + \boff
+    .else
+    check   \b, write_buf + \bexp
+    .endif
+.endm
+
+/* Check the memory of write_buf: insn is ld, ldb, ldh, ldh.x... */
+.macro check_mem insn, off, exp
+    mov     r21, write_buf + \off
+    \insn   r21, [r21]
+    check   r21, \exp
+.endm
