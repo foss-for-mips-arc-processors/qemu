@@ -5,4 +5,11 @@
 ARC_CPU ?= hs5x
 ARC_MCPU ?= hs5x
 
+# nSIM properties for ARC_NSIM=1, based on hs58_full.tcf
+NSIM_PROPS ?= nsim_isa_family=av3hs nsim_isa_core=0 \
+	nsim_isa_atomic_option=2 nsim_isa_ll64_option=1 \
+	nsim_isa_unaligned_option=1 nsim_isa_div_rem_option=2 \
+	nsim_isa_mpy_option=9 nsim_isa_shift_option=3 \
+	nsim_isa_pc_size=32 nsim_isa_addr_size=32
+
 include $(SRC_PATH)/tests/tcg/arc/Makefile.softmmu-target

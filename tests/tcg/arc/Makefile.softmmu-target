@@ -43,10 +43,15 @@ LDFLAGS += -static -nostdlib $(CRT_OBJS) $(MINILIB_OBJS) -lgcc \
 %: %.S macros.inc $(LINK_SCRIPT) $(CRT_OBJS) $(MINILIB_OBJS)
 	$(CC) $(CFLAGS) $(EXTRA_CFLAGS) $< -o $@ $(LDFLAGS)
 
-ifneq ($(ARC_CPU),arcem)
+ifeq ($(ARC_CPU),arcem)
+memory: CFLAGS+=-DCHECK_UNALIGNED=0
+else
 memory: CFLAGS+=-DCHECK_UNALIGNED=1
 endif
 
 # Running
 QEMU_OPTS += -M arc-sim -cpu $(ARC_CPU) -nographic \
 	-semihosting-config enable=on,target=native,chardev=output -kernel
+
+# Run on nSIM instead of QEMU if ARC_NSIM=1
+include $(SRC_PATH)/tests/tcg/arc/Makefile.softmmu-target-nsim

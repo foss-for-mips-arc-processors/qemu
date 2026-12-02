@@ -1,0 +1,58 @@
+#
+# Run the ARC system tests on nSIM instead of QEMU:
+#
+#   make run-tcg-tests-arc-softmmu ARC_NSIM=1
+#
+
+# Rebuild the tests when CFLAGS change, i.e. when ARC_NSIM is toggled
+CLEANFILES += arc-cflags.stamp
+.PHONY: FORCE
+FORCE:
+arc-cflags.stamp: FORCE
+	@echo '$(CFLAGS)' | cmp -s - $@ || echo '$(CFLAGS)' > $@
+$(CRT_OBJS) $(MINILIB_OBJS): arc-cflags.stamp
+
+ifeq ($(ARC_NSIM),1)
+NSIMDRV ?= nsimdrv
+ifeq ($(shell command -v $(NSIMDRV)),)
+$(error $(NSIMDRV) is not found in PATH, ARC_NSIM=1 needs nSIM)
+endif
+
+ifeq ($(ARC_CPU),arcem)
+# em4_dmips_fpuspdp_v3.tcf, but without ICCM and DCCM and with
+# 32-bit address space
+NSIM_PROPS ?= nsim_isa_family=av2em nsim_isa_core=6 arcver=0x46 \
+	nsim_isa_rgf_num_banks=1 nsim_isa_rgf_num_regs=32 \
+	nsim_isa_rgf_num_wr_ports=2 nsim_isa_lpc_size=32 nsim_isa_pc_size=32 \
+	nsim_isa_addr_size=32 nsim_isa_code_density_option=2 \
+	nsim_isa_div_rem_option=2 nsim_isa_swap_option=1 nsim_isa_bitscan_option=1 \
+	nsim_isa_mpy_option=3 nsim_isa_shift_option=3 \
+	nsim_isa_fpus_option=1 nsim_isa_fpuda_option=1 \
+	nsim_isa_fpu_fast_mpy_option=1 nsim_isa_enable_timer_0=1 \
+	nsim_isa_timer_0_int_level=1 nsim_isa_number_of_interrupts=8 \
+	nsim_isa_number_of_levels=2 nsim_isa_number_of_external_interrupts=7 \
+	nsim_isa_intvbase_preset=0x0 nsim_isa_acg_option=1
+else
+# hs48_full.tcf
+NSIM_PROPS ?= nsim_isa_family=av2hs nsim_isa_core=4 \
+	nsim_isa_code_density_option=2 nsim_isa_atomic_option=1 \
+	nsim_isa_ll64_option=1 nsim_isa_unaligned_option=1 \
+	nsim_isa_div_rem_option=2 nsim_isa_swap_option=1 \
+	nsim_isa_bitscan_option=1 nsim_isa_mpy_option=9 \
+	nsim_isa_shift_option=3
+endif
+NSIM_OPTS = $(addprefix -p ,$(NSIM_PROPS)) \
+	-on nsim_emt -on enable_exceptions
+
+CFLAGS += -DARC_NSIM
+
+# Skip the multiarch tests and the plugin runs
+undefine MULTIARCH_TESTS
+EXTRA_RUNS_WITH_PLUGIN :=
+
+# The generic rule runs QEMU, so use a static pattern rule instead
+$(addprefix run-,$(TESTS)): run-%: %
+	$(call run-test, $<, $(NSIMDRV) $(NSIM_OPTS) $< > $<.out 2>&1)
+endif
+
+$(TESTS): arc-cflags.stamp

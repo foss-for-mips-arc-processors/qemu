@@ -6,7 +6,11 @@
 ARC_CPU ?= hs6x
 ARC_MCPU ?= hs6x
 
-include $(SRC_PATH)/tests/tcg/arc/Makefile.softmmu-target
+# nSIM properties for ARC_NSIM=1, based on hs68_full.tcf
+NSIM_PROPS ?= nsim_isa_family=arc64 nsim_isa_core=0 \
+	nsim_isa_m128_option=1 nsim_isa_atomic_option=2 \
+	nsim_isa_unaligned_option=1 nsim_isa_pc_size=64 \
+	nsim_isa_addr_size=64 nsim_isa_shift_option=3
 
 ARC64_SYSTEM_SRC = $(SRC_PATH)/tests/tcg/arc64/system
 VPATH += $(ARC64_SYSTEM_SRC)
@@ -15,5 +19,7 @@ ARC64_ASM_TEST_SRCS = $(wildcard $(ARC64_SYSTEM_SRC)/test_*.S)
 ARC64_ASM_TESTS = $(patsubst $(ARC64_SYSTEM_SRC)/%.S, %, $(ARC64_ASM_TEST_SRCS))
 
 TESTS += $(ARC64_ASM_TESTS)
-CFLAGS += -I$(ARC_SYSTEM_SRC) -I$(ARC64_SYSTEM_SRC)
+CFLAGS += -I$(SRC_PATH)/tests/tcg/arc/system -I$(ARC64_SYSTEM_SRC)
 $(ARC64_ASM_TESTS): macros64.inc
+
+include $(SRC_PATH)/tests/tcg/arc/Makefile.softmmu-target
