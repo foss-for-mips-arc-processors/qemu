@@ -36,12 +36,22 @@
 
 #define POISON 0xdeadbeef
 
+#ifdef __ARC64_ARCH64__
+#define MOVP     movl
+#define ADD_S_SP addl_s
+#define SUB_S_SP subl_s
+#else
+#define MOVP     mov
+#define ADD_S_SP add_s
+#define SUB_S_SP sub_s
+#endif
+
 .macro test_begin
     .text
     .global main
 main:
-    mov     r23, sp
-    mov     r24, gp
+    MOVP    r23, sp
+    MOVP    r24, gp
 .endm
 
 .macro test_end
@@ -52,8 +62,8 @@ main:
 fail:
     mov     r0, 1
 1:
-    mov     sp, r23
-    mov     gp, r24
+    MOVP    sp, r23
+    MOVP    gp, r24
     j       _exit
 .endm
 

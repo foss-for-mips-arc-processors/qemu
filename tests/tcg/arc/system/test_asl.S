@@ -109,6 +109,7 @@
     test_rrr asl.eq.f, r1, r1, r2, 0xffffffff, 4, 0, 0xffffffff, 0
     test_rrr asl.eq.f, r1, r1, r2, 0xffffffff, 4, F_Z, 0xfffffff0, F_N | F_C
 
+#ifndef __ARCV3__
     /* asl_s c, b, u3 */
     test_rri asl_s, r2, r1, 0, 0x12345678, F_ZNCV, 0x12345678, F_ZNCV
     test_rri asl_s, r2, r1, 4, 0x12345678, F_ZNCV, 0x23456780, F_ZNCV
@@ -116,6 +117,7 @@
     test_rri asl_s, r13, r12, 1, 0xc0000000, F_ZNCV, 0x80000000, F_ZNCV
     test_rri asl_s, r14, r12, 4, 0xff, F_ZNCV, 0xff0, F_ZNCV
     test_rri asl_s, r15, r0, 4, 0x00100001, F_ZNCV, 0x01000010, F_ZNCV
+#endif
 
     /* asl_s b, b, c */
     test_rrr asl_s, r1, r1, r2, 0x12345678, 4, F_ZNCV, 0x23456780, F_ZNCV

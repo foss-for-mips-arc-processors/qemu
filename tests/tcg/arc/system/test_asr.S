@@ -119,6 +119,7 @@
     test_rrr asr.eq.f, r1, r1, r2, 0xffffffff, 4, 0, 0xffffffff, 0
     test_rrr asr.eq.f, r1, r1, r2, 0xffffffff, 4, F_Z, 0xffffffff, F_N | F_C
 
+#ifndef __ARCV3__
     /* asr_s c, b, u3 */
     test_rri asr_s, r2, r1, 0, 0x12345678, F_ZNCV, 0x12345678, F_ZNCV
     test_rri asr_s, r2, r1, 4, 0x12345678, F_ZNCV, 0x01234567, F_ZNCV
@@ -126,6 +127,7 @@
     test_rri asr_s, r13, r12, 1, 0x80000000, F_ZNCV, 0xc0000000, F_ZNCV
     test_rri asr_s, r14, r12, 4, 0xff, F_ZNCV, 0xf, F_ZNCV
     test_rri asr_s, r15, r0, 4, 0xffff0000, F_ZNCV, 0xfffff000, F_ZNCV
+#endif
 
     /* asr_s b, b, c */
     test_rrr asr_s, r1, r1, r2, 0x12345678, 4, F_ZNCV, 0x01234567, F_ZNCV

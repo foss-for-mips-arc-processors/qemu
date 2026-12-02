@@ -1,8 +1,8 @@
 #
-# ARCv2 system tests
+# ARC system tests, also used by arc32 and arc64
 #
 
-ARC_CPU = archs
+ARC_CPU ?= archs
 ARC_SYSTEM_SRC = $(SRC_PATH)/tests/tcg/arc/system
 VPATH += $(ARC_SYSTEM_SRC)
 
@@ -13,10 +13,10 @@ ARC_TESTS = $(patsubst $(ARC_SYSTEM_SRC)/%.c, %, $(ARC_TEST_SRCS))
 ARC_ASM_TEST_SRCS = $(wildcard $(ARC_SYSTEM_SRC)/test_*.S)
 ARC_ASM_TESTS = $(patsubst $(ARC_SYSTEM_SRC)/%.S, %, $(ARC_ASM_TEST_SRCS))
 
-ifeq ($(ARC_CPU),archs)
-ARC_MCPU = hs
+ifeq ($(ARC_CPU),arcem)
+ARC_MCPU ?= em
 else
-ARC_MCPU = em
+ARC_MCPU ?= hs
 endif
 
 CRT_PATH = $(ARC_SYSTEM_SRC)

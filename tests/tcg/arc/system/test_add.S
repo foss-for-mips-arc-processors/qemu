@@ -120,33 +120,37 @@
     test_rri add_s, r1, r1, 127, 0, F_ZNCV, 127, F_ZNCV
     test_rri add_s, r12, r12, 65, 0x1000, F_ZNCV, 0x1041, F_ZNCV
 
+#ifndef __ARCV3__
     /* add_s c, b, u3 */
     test_rri add_s, r2, r1, 0, 100, F_ZNCV, 100, F_ZNCV
     test_rri add_s, r2, r1, 5, 100, F_ZNCV, 105, F_ZNCV
     test_rri add_s, r2, r1, 7, 0xfffffffe, F_ZNCV, 5, F_ZNCV
     test_rri add_s, r13, r12, 4, 0x1000, F_ZNCV, 0x1004, F_ZNCV
+#endif
 
     /* add_s r0, b, u6 and add_s r1, b, u6 */
     test_rri add_s, r0, r2, 42, 100, F_ZNCV, 142, F_ZNCV
     test_rri add_s, r1, r12, 63, 0x100, F_ZNCV, 0x13f, F_ZNCV
 
     /* add_s b, sp, u7 */
-    test_rri add_s, r1, sp, 0, 0x10000, F_ZNCV, 0x10000, F_ZNCV
-    test_rri add_s, r1, sp, 4, 0x10000, F_ZNCV, 0x10004, F_ZNCV
-    test_rri add_s, r1, sp, 124, 0x10000, F_ZNCV, 0x1007c, F_ZNCV
-    test_rri add_s, r12, sp, 0x40, 0x10000, F_ZNCV, 0x10040, F_ZNCV
+    test_rri ADD_S_SP, r1, sp, 0, 0x10000, F_ZNCV, 0x10000, F_ZNCV
+    test_rri ADD_S_SP, r1, sp, 4, 0x10000, F_ZNCV, 0x10004, F_ZNCV
+    test_rri ADD_S_SP, r1, sp, 124, 0x10000, F_ZNCV, 0x1007c, F_ZNCV
+    test_rri ADD_S_SP, r12, sp, 0x40, 0x10000, F_ZNCV, 0x10040, F_ZNCV
 
     /* add_s sp, sp, u7 */
-    test_rri add_s, sp, sp, 8, 0x10000, F_ZNCV, 0x10008, F_ZNCV
-    test_rri add_s, sp, sp, 16, 0x10000, F_ZNCV, 0x10010, F_ZNCV
-    test_rri add_s, sp, sp, 124, 0x10000, F_ZNCV, 0x1007c, F_ZNCV
+    test_rri ADD_S_SP, sp, sp, 8, 0x10000, F_ZNCV, 0x10008, F_ZNCV
+    test_rri ADD_S_SP, sp, sp, 16, 0x10000, F_ZNCV, 0x10010, F_ZNCV
+    test_rri ADD_S_SP, sp, sp, 124, 0x10000, F_ZNCV, 0x1007c, F_ZNCV
 
+#ifndef __ARCV3__
     /* add_s r0, gp, s11 */
     test_rri add_s, r0, gp, 0, 0x20000, F_ZNCV, 0x20000, F_ZNCV
     test_rri add_s, r0, gp, 4, 0x20000, F_ZNCV, 0x20004, F_ZNCV
     test_rri add_s, r0, gp, -4, 0x20000, F_ZNCV, 0x1fffc, F_ZNCV
     test_rri add_s, r0, gp, 1020, 0x20000, F_ZNCV, 0x203fc, F_ZNCV
     test_rri add_s, r0, gp, -1024, 0x20000, F_ZNCV, 0x1fc00, F_ZNCV
+#endif
 
     /* addN_s b, b, c */
     test_rrr add1_s, r1, r1, r2, 5, 7, F_ZNCV, 19, F_ZNCV

@@ -97,7 +97,7 @@ _cstart(void)
 void __attribute__((naked, section(".text.init")))
 _start(void)
 {
-#ifdef __ARCHS__
+#if defined(__ARCHS__) || defined(__ARCV3__)
     /* Set STATUS32.AD (bit 19) to allow unaligned memory accesses. */
     __asm__ volatile("lr    r2, [status32]\n"
                      "bset  r2, r2, 19\n"

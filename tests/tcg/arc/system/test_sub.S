@@ -185,11 +185,13 @@
     test_rrr sub_s.ne, r1, r1, r1, 0x12345678, 0x12345678, F_Z, \
              0x12345678, F_Z
 
+#ifndef __ARCV3__
     /* sub_s c, b, u3 */
     test_rri sub_s, r2, r1, 0, 100, F_ZNCV, 100, F_ZNCV
     test_rri sub_s, r2, r1, 7, 100, F_ZNCV, 93, F_ZNCV
     test_rri sub_s, r2, r1, 7, 5, F_ZNCV, 0xfffffffe, F_ZNCV
     test_rri sub_s, r13, r12, 4, 0x1000, F_ZNCV, 0xffc, F_ZNCV
+#endif
 
     /* sub_s b, b, u5 */
     test_rri sub_s, r1, r1, 8, 100, F_ZNCV, 92, F_ZNCV
@@ -198,8 +200,8 @@
     test_rri sub_s, r12, r12, 16, 0x1000, F_ZNCV, 0xff0, F_ZNCV
 
     /* sub_s sp, sp, u7 */
-    test_rri sub_s, sp, sp, 0, 0x10000, F_ZNCV, 0x10000, F_ZNCV
-    test_rri sub_s, sp, sp, 4, 0x10000, F_ZNCV, 0xfffc, F_ZNCV
-    test_rri sub_s, sp, sp, 124, 0x10000, F_ZNCV, 0xff84, F_ZNCV
+    test_rri SUB_S_SP, sp, sp, 0, 0x10000, F_ZNCV, 0x10000, F_ZNCV
+    test_rri SUB_S_SP, sp, sp, 4, 0x10000, F_ZNCV, 0xfffc, F_ZNCV
+    test_rri SUB_S_SP, sp, sp, 124, 0x10000, F_ZNCV, 0xff84, F_ZNCV
 
     test_end

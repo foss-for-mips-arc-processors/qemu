@@ -1,0 +1,8 @@
+#
+# ARCv3 HS6x system tests, the tests are in tests/tcg/arc
+#
+
+ARC_CPU ?= hs6x
+ARC_MCPU ?= hs6x
+
+include $(SRC_PATH)/tests/tcg/arc/Makefile.softmmu-target
