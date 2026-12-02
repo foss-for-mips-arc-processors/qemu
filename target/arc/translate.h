@@ -372,7 +372,7 @@ static inline TCGv_i64 arc64_insn_load_limm_unsigned(DisasContext *ctx)
 {
     TCGv_i64 reg = tcg_temp_new_i64();
     arc_insn_fetch_limm(ctx);
-    tcg_gen_movi_i64(reg, (uint64_t) ctx->limm);
+    tcg_gen_movi_i64(reg, (uint64_t)(uint32_t) ctx->limm);
     return reg;
 }
 

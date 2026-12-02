@@ -1143,7 +1143,7 @@ static bool trans_orl_s_h_h_limm(DisasContext *ctx, arg_orl_s_h_h_limm *a)
 {
     TCGv_i64 reg_r0 = arc64_insn_load_dst_reg_h(ctx, a->h);
     TCGv_i64 reg_r1 = arc64_insn_load_src_reg_h(ctx, a->h);
-    TCGv_i64 reg_r2 = arc64_insn_load_limm_signed(ctx);
+    TCGv_i64 reg_r2 = arc64_insn_load_limm_unsigned(ctx);
     arc64_gen_orl(ctx, reg_r0, reg_r1, reg_r2, false);
     arc64_insn_save_reg_h(ctx, a->h, reg_r0);
     return true;
@@ -1157,7 +1157,7 @@ static bool trans_orl_s_h_pcl_limm(DisasContext *ctx, arg_orl_s_h_pcl_limm *a)
 {
     TCGv_i64 reg_r0 = arc64_insn_load_dst_reg_h(ctx, a->h);
     TCGv_i64 reg_r1 = arc64_insn_load_pcl(ctx);
-    TCGv_i64 reg_r2 = arc64_insn_load_limm_signed(ctx);
+    TCGv_i64 reg_r2 = arc64_insn_load_limm_unsigned(ctx);
     arc64_gen_orl(ctx, reg_r0, reg_r1, reg_r2, false);
     arc64_insn_save_reg_h(ctx, a->h, reg_r0);
     return true;
