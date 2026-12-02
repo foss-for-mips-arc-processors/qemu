@@ -1,7 +1,17 @@
 #include "translate.h"
 
+/*
+ * AUX registers may read or program the virtual clock (timers, RTC), which
+ * is only allowed in the last instruction of a TB when icount is enabled.
+ */
+static void arc_gen_aux_io_start(DisasContext *ctx)
+{
+    translator_io_start(&ctx->base);
+}
+
 static void arc_gen_lr(DisasContext *ctx, TCGv_i32 b, TCGv_i32 c)
 {
+    arc_gen_aux_io_start(ctx);
     gen_helper_aux_reg_read_i32(b, tcg_env, c);
 }
 
@@ -38,6 +48,7 @@ static bool trans_lr_dop_reg_s12(DisasContext *ctx, arg_lr_dop_reg_s12 *a) {
 #ifdef TARGET_ARCV3_64
 static void arc64_gen_lrl(DisasContext *ctx, TCGv_i64 b, TCGv_i64 c)
 {
+    arc_gen_aux_io_start(ctx);
     gen_helper_aux_reg_read_i64(b, tcg_env, c);
 }
 
@@ -78,6 +89,7 @@ ARC_DEF_TRANS_STUB(lrl_dop_reg_s12)
 
 static void arc_gen_sr(DisasContext *ctx, TCGv_i32 aux_regnum, TCGv_i32 value)
 {
+    arc_gen_aux_io_start(ctx);
     gen_helper_aux_reg_write_i32(tcg_env, aux_regnum, value);
 
     ctx->base.is_jmp = DISAS_UPDATE;
@@ -116,6 +128,7 @@ static bool trans_sr_dop_reg_s12(DisasContext *ctx, arg_sr_dop_reg_s12 *a)
 #ifdef TARGET_ARCV3_64
 static void arc64_gen_srl(DisasContext *ctx, TCGv_i64 aux_regnum, TCGv_i64 value)
 {
+    arc_gen_aux_io_start(ctx);
     gen_helper_aux_reg_write_i64(tcg_env, aux_regnum, value);
 
     ctx->base.is_jmp = DISAS_UPDATE;
@@ -158,6 +171,7 @@ ARC_DEF_TRANS_STUB(srl_dop_reg_s12)
 
 static void arc_gen_aex(DisasContext *ctx, TCGv_i32 gpr_reg, TCGv_i32 aux_regnum, int cond)
 {
+    arc_gen_aux_io_start(ctx);
     TCGv_i32 tmp = tcg_temp_new_i32();
     TCGLabel *skip = gen_new_label();
 
@@ -248,6 +262,7 @@ static bool trans_aex_dop_cond_u6(DisasContext *ctx, arg_aex_dop_cond_u6 *a)
 #ifdef TARGET_ARCV3_64
 static void arc64_gen_aexl(DisasContext *ctx, TCGv_i64 gpr_reg, TCGv_i64 aux_regnum, int cond)
 {
+    arc_gen_aux_io_start(ctx);
     TCGv_i64 tmp = tcg_temp_new_i64();
     TCGLabel *skip = gen_new_label();
 
