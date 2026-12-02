@@ -43,6 +43,9 @@ LDFLAGS += -static -nostdlib $(CRT_OBJS) $(MINILIB_OBJS) -lgcc \
 %: %.S macros.inc $(LINK_SCRIPT) $(CRT_OBJS) $(MINILIB_OBJS)
 	$(CC) $(CFLAGS) $(EXTRA_CFLAGS) $< -o $@ $(LDFLAGS)
 
+# The frame macros of ENTER_S and LEAVE_S
+test_enter test_leave: macros_frame.inc
+
 ifeq ($(ARC_CPU),arcem)
 memory: CFLAGS+=-DCHECK_UNALIGNED=0
 else

@@ -499,3 +499,12 @@ write_buf:
     \insn   r21, [r21]
     check   r21, \exp
 .endm
+
+/* The load and the store instructions of the width of a register */
+#ifdef __ARC64_ARCH64__
+#define LDW  ldl
+#define STW  stl
+#else
+#define LDW  ld
+#define STW  st
+#endif
