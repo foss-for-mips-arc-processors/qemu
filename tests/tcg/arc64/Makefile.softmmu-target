@@ -1,8 +1,19 @@
 #
-# ARCv3 HS6x system tests, the tests are in tests/tcg/arc
+# ARCv3 HS6x system tests, the tests are in tests/tcg/arc. The 64-bit
+# tests of the L instructions are in tests/tcg/arc64/system.
 #
 
 ARC_CPU ?= hs6x
 ARC_MCPU ?= hs6x
 
 include $(SRC_PATH)/tests/tcg/arc/Makefile.softmmu-target
+
+ARC64_SYSTEM_SRC = $(SRC_PATH)/tests/tcg/arc64/system
+VPATH += $(ARC64_SYSTEM_SRC)
+
+ARC64_ASM_TEST_SRCS = $(wildcard $(ARC64_SYSTEM_SRC)/test_*.S)
+ARC64_ASM_TESTS = $(patsubst $(ARC64_SYSTEM_SRC)/%.S, %, $(ARC64_ASM_TEST_SRCS))
+
+TESTS += $(ARC64_ASM_TESTS)
+CFLAGS += -I$(ARC_SYSTEM_SRC) -I$(ARC64_SYSTEM_SRC)
+$(ARC64_ASM_TESTS): macros64.inc
