@@ -368,8 +368,10 @@ static target_ulong arc_aux_irq_trigger_read(CPUARCState *env, uintptr_t retaddr
 
 static void arc_aux_irq_trigger_write(CPUARCState *env, target_ulong value, uintptr_t retaddr)
 {
-    qemu_log_mask(LOG_UNIMP, "arc: aux: IRQ_TRIGGER is not implemented\n");
-    arc_aux_raise_illegal_instruction(env, retaddr);
+    if (value != 0) {
+        qemu_log_mask(LOG_GUEST_ERROR, "arc: aux: pulse sensitive interrupts are not implemented\n");
+        g_assert_not_reached();
+    }
 }
 
 static void arc_aux_irq_pulse_cancel_write(CPUARCState *env, target_ulong value, uintptr_t retaddr)
