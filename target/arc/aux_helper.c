@@ -354,7 +354,25 @@ static target_ulong arc_aux_irq_pending_read(CPUARCState *env, uintptr_t retaddr
 
     g_assert(env->aux_irq_select <= ARC_LAST_INTERRUPT_NR);
 
-    return env->aux_irq_bank[env->aux_irq_select].pending & 0x1;
+    return arc_irq_is_pending(env, env->aux_irq_select);
+}
+
+static target_ulong arc_aux_irq_hint_read(CPUARCState *env, uintptr_t retaddr)
+{
+    BQL_LOCK_GUARD();
+
+    return env->aux_irq_hint;
+}
+
+/*
+ * A value of an exception vector or of an absent interrupt just clears the previous one.
+ */
+static void arc_aux_irq_hint_write(CPUARCState *env, target_ulong value, uintptr_t retaddr)
+{
+    BQL_LOCK_GUARD();
+
+    env->aux_irq_hint = value & arc_irq_hint_mask(env);
+    arc_irq_update_hard_interrupt(env);
 }
 
 static target_ulong arc_aux_irq_trigger_read(CPUARCState *env, uintptr_t retaddr)
@@ -386,7 +404,11 @@ static target_ulong arc_aux_irq_status_read(CPUARCState *env, uintptr_t retaddr)
 
     g_assert(env->aux_irq_select <= ARC_LAST_INTERRUPT_NR);
 
-    return arc_pack_irq_status(&env->aux_irq_bank[env->aux_irq_select]);
+    arc_aux_irq_status_t status = env->aux_irq_bank[env->aux_irq_select];
+
+    status.pending = arc_irq_is_pending(env, env->aux_irq_select);
+
+    return arc_pack_irq_status(&status);
 }
 
 static target_ulong arc_aux_irq_ctrl_read(CPUARCState *env, uintptr_t retaddr)
@@ -525,6 +547,7 @@ static arc_aux_record_t aux_records[] = {
     {"CONTROL1",             0x101, ARC_AUX_PERM_RW, arc_aux_timer1_control_read,       arc_aux_timer1_control_write},
     {"LIMIT1",               0x102, ARC_AUX_PERM_RW, arc_aux_timer1_limit_read,         arc_aux_timer1_limit_write},
     {"IRQ_PRIORITY_PENDING", 0x200, ARC_AUX_PERM_R,  arc_aux_irq_priority_pending_read, NULL},
+    {"AUX_IRQ_HINT",         0x201, ARC_AUX_PERM_RW, arc_aux_irq_hint_read,             arc_aux_irq_hint_write},
     {"IRQ_PRIORITY",         0x206, ARC_AUX_PERM_RW, arc_aux_irq_priority_read,         arc_aux_irq_priority_write},
     {"JLI_BASE",             0x290, ARC_AUX_PERM_rw, arc_aux_jli_base_read,             arc_aux_jli_base_write},
 #ifndef TARGET_ARCV3_64

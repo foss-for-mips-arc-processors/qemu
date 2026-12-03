@@ -4,6 +4,9 @@
 #include "qemu/osdep.h"
 #include "cpu.h"
 
+bool arc_irq_is_pending(CPUARCState *env, uint32_t irq);
+uint32_t arc_irq_hint_mask(CPUARCState *env);
+void arc_irq_update_hard_interrupt(CPUARCState *env);
 target_ulong arc_get_irq_priority_pending(CPUARCState *env, bool enabled_irqs_only);
 target_ulong arc_load_vector_entry(CPUARCState *env, uint32_t vector);
 bool arc_find_irq_to_serve(CPUARCState *env, uint32_t *irq_number);

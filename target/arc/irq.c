@@ -1,10 +1,48 @@
 #include "qemu/osdep.h"
 #include "qemu/log.h"
+#include "qemu/host-utils.h"
 #include "accel/tcg/cpu-ldst.h"
 #include "cpu.h"
 #include "irq.h"
 
 /* TODO: Set ECT.P=1 when exception is generated from IRQ's prologue */
+
+/*
+ * An interrupt is pending when its line is asserted or when AUX_IRQ_HINT holds
+ * its number. AUX_IRQ_HINT is a level source: the interrupt stays pending after
+ * it is taken until software writes another value to AUX_IRQ_HINT.
+ */
+bool arc_irq_is_pending(CPUARCState *env, uint32_t irq)
+{
+    if (irq < ARC_FIRST_INTERRUPT_NR) {
+        return false;
+    }
+
+    return env->aux_irq_bank[irq].pending || irq == env->aux_irq_hint;
+}
+
+/*
+ * AUX_IRQ_HINT keeps m = ceil(log2(IRQS + 16)) bits, where IRQS is the number of
+ * interrupts in IRQ_BUILD.
+ */
+uint32_t arc_irq_hint_mask(CPUARCState *env)
+{
+    uint32_t irqs = FIELD_EX32(env_archcpu(env)->aux_irq_build, AUX_IRQ_BUILD, IRQS);
+
+    return pow2ceil(irqs + ARC_FIRST_INTERRUPT_NR) - 1;
+}
+
+/* Raise a hard interrupt if there are pending IRQs */
+void arc_irq_update_hard_interrupt(CPUARCState *env)
+{
+    CPUState *cs = env_cpu(env);
+
+    if (arc_get_irq_priority_pending(env, false) != 0) {
+        cpu_interrupt(cs, CPU_INTERRUPT_HARD);
+    } else {
+        cpu_reset_interrupt(cs, CPU_INTERRUPT_HARD);
+    }
+}
 
 target_ulong arc_get_irq_priority_pending(CPUARCState *env, bool enabled_irqs_only)
 {
@@ -15,7 +53,7 @@ target_ulong arc_get_irq_priority_pending(CPUARCState *env, bool enabled_irqs_on
             continue;
         }
 
-        if (env->aux_irq_bank[i].pending) {
+        if (arc_irq_is_pending(env, i)) {
             g_assert(env->aux_irq_bank[i].priority <= 15);
 
             result |= 1 << env->aux_irq_bank[i].priority;
@@ -181,7 +219,8 @@ bool arc_find_irq_to_serve(CPUARCState *env, uint32_t *irq_number)
     for (int priority = 0; priority <= env->aux_status32.interrupt_priority; priority++) {
         for (uint32_t i = ARC_FIRST_INTERRUPT_NR; i <= ARC_LAST_INTERRUPT_NR; i++) {
             arc_aux_irq_status_t *banked_irq = &env->aux_irq_bank[i];
-            if (banked_irq->priority == priority && banked_irq->enable && banked_irq->pending) {
+            if (banked_irq->priority == priority && banked_irq->enable &&
+                arc_irq_is_pending(env, i)) {
                 *irq_number = i;
                 return true;
             }
