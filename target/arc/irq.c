@@ -63,15 +63,20 @@ target_ulong arc_get_irq_priority_pending(CPUARCState *env, bool enabled_irqs_on
     return result;
 }
 
+/*
+ * Vectors are fetched in instruction space, so use cpu_*_code
+ * instructions instead of cpu_*_data. Only execution permissions
+ * are required for vector entries according to PRM.
+ */
 target_ulong arc_load_vector_entry(CPUARCState *env, uint32_t vector)
 {
     target_ulong addr = env->aux_int_vector_base +
                         ((target_ulong)vector << ARC_VECTOR_ENTRY_SHIFT);
 
 #ifdef TARGET_ARCV3_64
-    return cpu_ldq_data(env, addr);
+    return cpu_ldq_code(env, addr);
 #else
-    return cpu_ldl_data(env, addr);
+    return cpu_ldl_code(env, addr);
 #endif
 }
 
