@@ -349,16 +349,18 @@ G_NORETURN void arc_mmu_raise(CPUARCState *env, ARCMMUTranslateResult result,
     ARCException excp;
     int parameter = 0;
 
-    g_assert(result < ARRAY_SIZE(arc_mmu_exceptions));
+    g_assert(result == ARC_MMU_TRANSLATE_MISS ||
+             result == ARC_MMU_TRANSLATE_HOLE ||
+             result == ARC_MMU_TRANSLATE_ACCESS_FLAG ||
+             result == ARC_MMU_TRANSLATE_PROTV);
     g_assert(access_type <= MMU_INST_FETCH);
-    excp = arc_mmu_exceptions[result][access_type];
-    /* A missing entry, e.g. for ARC_MMU_TRANSLATE_OK, reads as ARC_EXCP_RESET */
-    g_assert(excp != ARC_EXCP_RESET);
 
     if (rmw && result == ARC_MMU_TRANSLATE_MISS) {
         excp = ARC_EXCP_TLB_MISS_D_RMW;
     } else if (rmw && result == ARC_MMU_TRANSLATE_PROTV) {
         excp = ARC_EXCP_PROTV_RMW;
+    } else {
+        excp = arc_mmu_exceptions[result][access_type];
     }
 
     if (result == ARC_MMU_TRANSLATE_PROTV) {
