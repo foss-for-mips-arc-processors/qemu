@@ -8,6 +8,9 @@ static inline void arc_gen_ex(DisasContext *ctx, TCGv_i32 b_dst, TCGv_i32 b_src,
     TCGv_i32 tmp = tcg_temp_new_i32();
 
     tcg_gen_mov_i32(tmp, b_src);
+
+    /* A fault inside EX is reported as a read-modify-write one */
+    tcg_set_insn_start_param(ctx->base.insn_start, 1, ARC_INSN_START_RMW);
     tcg_gen_atomic_xchg_i32(b_dst, address, tmp, ctx->mem_idx, MO_TEUL | MO_ALIGN_4);
 }
 
@@ -48,6 +51,9 @@ static inline void arc64_gen_exl(DisasContext *ctx, TCGv_i64 b_dst, TCGv_i64 b_s
     TCGv_i64 tmp = tcg_temp_new_i64();
 
     tcg_gen_mov_i64(tmp, b_src);
+
+    /* A fault inside EXL is reported as a read-modify-write one */
+    tcg_set_insn_start_param(ctx->base.insn_start, 1, ARC_INSN_START_RMW);
     tcg_gen_atomic_xchg_i64(b_dst, address, tmp, ctx->mem_idx, MO_TEUQ | MO_ALIGN_8);
 }
 

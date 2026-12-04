@@ -3,6 +3,31 @@
 #include "mmu.h"
 #include "exec/cputlb.h"
 #include "exec/target_page.h"
+#include "tcg/insn-start-words.h"
+
+/*
+ * Whether a data access comes from EX or EXL, which mark themselves with
+ * ARC_INSN_START_RMW. Fault on RWM will require raising a distinct exception:
+ * ARC_EXCP_TLB_MISS_D_RMW or ARC_EXCP_PROTV_RMW.
+ */
+bool arc_access_is_rmw(CPUState *cs, MMUAccessType access_type, uintptr_t retaddr)
+{
+    uint64_t data[INSN_START_WORDS];
+
+    /*
+     * Accesses that do not come from translated code (retaddr is 0), like the stack
+     * pushes of an interrupt entry, have no instruction to check.
+     */
+    if (access_type == MMU_INST_FETCH || retaddr == 0) {
+        return false;
+    }
+
+    if (!cpu_unwind_state_data(cs, retaddr, data)) {
+        return false;
+    }
+
+    return data[1] & ARC_INSN_START_RMW;
+}
 
 bool arc_mmu_tlb_fill(CPUState *cs, vaddr address, int size,
                       MMUAccessType access_type, int mmu_idx,
@@ -13,6 +38,7 @@ bool arc_mmu_tlb_fill(CPUState *cs, vaddr address, int size,
     hwaddr paddr;
     int prot;
     ARCMMUTranslateResult result;
+    bool is_rmw;
 
     result = arc_mmu_translate(env, address, access_type, user, false,
                                &paddr, &prot);
@@ -26,7 +52,9 @@ bool arc_mmu_tlb_fill(CPUState *cs, vaddr address, int size,
         return false;
     }
 
-    arc_mmu_raise(env, result, access_type, address, retaddr);
+    is_rmw = arc_access_is_rmw(cs, access_type, retaddr);
+
+    arc_mmu_raise(env, result, access_type, is_rmw, address, retaddr);
 }
 
 hwaddr arc_cpu_get_phys_page_debug(CPUState *cs, vaddr addr)

@@ -30,6 +30,14 @@
 #define ARC_TBFLAG_ZOL_ENABLED    (1 << 2)
 #define ARC_TBFLAG_UNALIGNED_LDST (1 << 3)
 
+/*
+ * Flags of an instruction in word 1 of its insn_start.
+ *
+ *   ARC_INSN_START_RMW: the instruction reads and writes memory using
+ *                       EX or EXL instructions
+ */
+#define ARC_INSN_START_RMW        (1 << 0)
+
 #define arc_align_2_bytes(addr) (((addr) >> 1) << 1)
 #define arc_align_4_bytes(addr) (((addr) >> 2) << 2)
 #define arc_align_int_vector_base(addr) (((addr) >> ARC_INT_VECTOR_BASE_ALIGNMENT_BITS) << ARC_INT_VECTOR_BASE_ALIGNMENT_BITS)
@@ -66,8 +74,9 @@ typedef enum {
     ARC_EXCP_TLB_MISS_I_INV_ADDR,
     ARC_EXCP_TLB_MISS_I_ACCESS_FLAG,
 #endif
-    ARC_EXCP_TLB_MISS_D_LD, /* Data TLB miss on a load */
-    ARC_EXCP_TLB_MISS_D_ST, /* Data TLB miss on a store */
+    ARC_EXCP_TLB_MISS_D_LD,  /* Data TLB miss on a load */
+    ARC_EXCP_TLB_MISS_D_ST,  /* Data TLB miss on a store */
+    ARC_EXCP_TLB_MISS_D_RMW, /* Data TLB miss on a read-modify-write (EX) */
 #if defined(TARGET_ARCV3_64) || defined(TARGET_ARCV3_32)
     ARC_EXCP_TLB_MISS_D_INV_ADDR,
     ARC_EXCP_TLB_MISS_D_ACCESS_FLAG,
@@ -75,6 +84,7 @@ typedef enum {
     ARC_EXCP_PROTV_EX,      /* Protection violation on instruction fetch */
     ARC_EXCP_PROTV_LD,      /* Protection violation on a load */
     ARC_EXCP_PROTV_ST,      /* Protection violation on a store */
+    ARC_EXCP_PROTV_RMW,     /* Protection violation on a read-modify-write (EX) */
     ARC_EXCP_TLB_OVERLAP,   /* Machine check: overlapping TLB entries */
 } ARCException;
 

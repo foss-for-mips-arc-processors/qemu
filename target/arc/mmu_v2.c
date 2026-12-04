@@ -157,8 +157,8 @@ static const ARCException arc_mmu_protv_exceptions[] = {
 };
 
 G_NORETURN void arc_mmu_raise(CPUARCState *env, ARCMMUTranslateResult result,
-                              MMUAccessType access_type, target_ulong address,
-                              uintptr_t retaddr)
+                              MMUAccessType access_type, bool rmw,
+                              target_ulong address, uintptr_t retaddr)
 {
     ARCException excp;
     int parameter = 0;
@@ -167,7 +167,7 @@ G_NORETURN void arc_mmu_raise(CPUARCState *env, ARCMMUTranslateResult result,
     switch (result) {
     case ARC_MMU_TRANSLATE_MISS:
         reason = "TLB miss";
-        excp = arc_mmu_miss_exceptions[access_type];
+        excp = rmw ? ARC_EXCP_TLB_MISS_D_RMW : arc_mmu_miss_exceptions[access_type];
 
         /*
          * Load TLBPD0 with the faulting VPN and the current ASID and set the
@@ -179,7 +179,7 @@ G_NORETURN void arc_mmu_raise(CPUARCState *env, ARCMMUTranslateResult result,
 
     case ARC_MMU_TRANSLATE_PROTV:
         reason = "protection violation";
-        excp = arc_mmu_protv_exceptions[access_type];
+        excp = rmw ? ARC_EXCP_PROTV_RMW : arc_mmu_protv_exceptions[access_type];
         parameter = ARC_EXCP_PROTV_PARAM_MMU;
         break;
 

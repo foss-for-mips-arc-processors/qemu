@@ -108,6 +108,8 @@ static const char *exception_to_name(ARCException exception) {
         return "Data TLB Miss (load)";
     case ARC_EXCP_TLB_MISS_D_ST:
         return "Data TLB Miss (store)";
+    case ARC_EXCP_TLB_MISS_D_RMW:
+        return "Data TLB Miss (read-modify-write)";
 #if defined(TARGET_ARCV3_64) || defined(TARGET_ARCV3_32)
     case ARC_EXCP_TLB_MISS_D_INV_ADDR:
         return "Data TLB Miss (invalid address)";
@@ -120,6 +122,8 @@ static const char *exception_to_name(ARCException exception) {
         return "Protection Violation (load)";
     case ARC_EXCP_PROTV_ST:
         return "Protection Violation (store)";
+    case ARC_EXCP_PROTV_RMW:
+        return "Protection Violation (read-modify-write)";
     case ARC_EXCP_TLB_OVERLAP:
         return "Machine Check (overlapping TLB entries)";
     default:
@@ -247,6 +251,13 @@ void arc_cpu_do_interrupt(CPUState *cs)
         env->aux_efa = env->excp_mem_addr;
 
         break;
+    case ARC_EXCP_TLB_MISS_D_RMW:
+        env->aux_eret = env->pc;
+        env->aux_ecr.vector_number = ARC_EXCP_CLASS_DMMU_FAULT;
+        env->aux_ecr.cause_code = 0x3;
+        env->aux_efa = env->excp_mem_addr;
+
+        break;
 #if defined(TARGET_ARCV3_64) || defined(TARGET_ARCV3_32)
     case ARC_EXCP_TLB_MISS_D_INV_ADDR:
         env->aux_eret = env->pc;
@@ -282,6 +293,14 @@ void arc_cpu_do_interrupt(CPUState *cs)
         env->aux_eret = env->pc;
         env->aux_ecr.vector_number = ARC_EXCP_CLASS_PROTECTION_VIOLATION;
         env->aux_ecr.cause_code = 0x2;
+        env->aux_ecr.parameter = env->excp_parameter;
+        env->aux_efa = env->excp_mem_addr;
+
+        break;
+    case ARC_EXCP_PROTV_RMW:
+        env->aux_eret = env->pc;
+        env->aux_ecr.vector_number = ARC_EXCP_CLASS_PROTECTION_VIOLATION;
+        env->aux_ecr.cause_code = 0x3;
         env->aux_ecr.parameter = env->excp_parameter;
         env->aux_efa = env->excp_mem_addr;
 

@@ -341,8 +341,8 @@ static const ARCException arc_mmu_exceptions[][MMU_INST_FETCH + 1] = {
 };
 
 G_NORETURN void arc_mmu_raise(CPUARCState *env, ARCMMUTranslateResult result,
-                              MMUAccessType access_type, target_ulong address,
-                              uintptr_t retaddr)
+                              MMUAccessType access_type, bool rmw,
+                              target_ulong address, uintptr_t retaddr)
 {
     ARCException excp;
     int parameter = 0;
@@ -352,6 +352,12 @@ G_NORETURN void arc_mmu_raise(CPUARCState *env, ARCMMUTranslateResult result,
     excp = arc_mmu_exceptions[result][access_type];
     /* A missing entry, e.g. for ARC_MMU_TRANSLATE_OK, reads as ARC_EXCP_RESET */
     g_assert(excp != ARC_EXCP_RESET);
+
+    if (rmw && result == ARC_MMU_TRANSLATE_MISS) {
+        excp = ARC_EXCP_TLB_MISS_D_RMW;
+    } else if (rmw && result == ARC_MMU_TRANSLATE_PROTV) {
+        excp = ARC_EXCP_PROTV_RMW;
+    }
 
     if (result == ARC_MMU_TRANSLATE_PROTV) {
         parameter = ARC_EXCP_PROTV_PARAM_MMU;

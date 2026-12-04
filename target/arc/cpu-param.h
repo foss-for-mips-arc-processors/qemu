@@ -7,7 +7,9 @@
 #else
 #define TARGET_PAGE_BITS 12
 #endif
-#define TARGET_INSN_START_EXTRA_WORDS 0
+
+/* Word 1 of insn_start holds ARC_INSN_START_* flags, see cpu.h */
+#define TARGET_INSN_START_EXTRA_WORDS 1
 
 #ifdef TARGET_ARCV3_64
 #define TARGET_PHYS_ADDR_SPACE_BITS 48

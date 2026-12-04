@@ -25,8 +25,10 @@ ARCMMUTranslateResult arc_mmu_translate(CPUARCState *env, target_ulong vaddr,
                                MMUAccessType type, bool user, bool debug,
                                hwaddr *paddr, int *prot);
 G_NORETURN void arc_mmu_raise(CPUARCState *env, ARCMMUTranslateResult result,
-                              MMUAccessType access_type, target_ulong address,
-                              uintptr_t retaddr);
+                              MMUAccessType access_type, bool rmw,
+                              target_ulong address, uintptr_t retaddr);
+
+bool arc_access_is_rmw(CPUState *cs, MMUAccessType access_type, uintptr_t retaddr);
 
 bool arc_mmu_tlb_fill(CPUState *cs, vaddr address, int size,
                       MMUAccessType access_type, int mmu_idx,

@@ -31,7 +31,9 @@ static void arc_tr_tb_start(DisasContextBase *dcbase, CPUState *cs)
 static void arc_tr_insn_start(DisasContextBase *dcbase, CPUState *cs)
 {
     DisasContext *ctx = container_of(dcbase, DisasContext, base);
-    tcg_gen_insn_start(ctx->base.pc_next);
+
+    /* No ARC_INSN_START_* flags, an instruction may set them while translated */
+    tcg_gen_insn_start(ctx->base.pc_next, 0);
 }
 
 static void arc_fetch_insn(DisasContext *ctx)
