@@ -86,8 +86,10 @@ static uint32_t arc_mmu_sanitize_tsz(ARCMMUType type, uint32_t tsz)
 {
     switch (type) {
     case ARC_MMU_TYPE_V32:
+        /* TODO: How to treat T0SZ and T1SZ overflow? */
         if (tsz > 7) {
-            return 0;
+            qemu_log_mask(CPU_LOG_MMU, "T0SZ or T1SZ value is more than 7 for MMUv32\n");
+            g_assert_not_reached();
         }
         return tsz;
     case ARC_MMU_TYPE_V48_4K:
