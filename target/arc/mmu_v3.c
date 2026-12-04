@@ -43,10 +43,10 @@ typedef enum {
  *   - A leaf PTE maps all the address bits below its own index: the page
  *     at last_level, or a block at a level from block_levels.
  *
- * V32:     2-9-9-12,       L2 2M blocks.          TSZ 0..7, TSZ>=2 skips L1.
+ * V32:     2-9-9-12,       L2 2M blocks.           TSZ 0..7, TSZ>=2 skips L1.
  * V48-4K:  9-9-9-9-12,     L2 1G and L3 2M blocks. TSZ=25 skips L1.
- * V48-16K: 1-11-11-11-14,  L3 32M blocks.         TSZ=25 skips L1 (L2 keeps 3).
- * V48-64K: 6-13-13-16,     L2 512M blocks, no L4. TSZ=25 skips L1 (L2 keeps 10).
+ * V48-16K: 1-11-11-11-14,  L3 32M blocks.          TSZ=25 skips L1 (L2 keeps 3).
+ * V48-64K: 6-13-13-16,     L2 512M blocks, no L4.  TSZ=25 skips L1 (L2 keeps 10).
  */
 typedef struct {
     uint8_t granule_bits;
