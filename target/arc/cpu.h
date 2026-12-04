@@ -332,6 +332,9 @@ void arc_cpu_switch_gpr_bank(CPUARCState *env, uint32_t n);
 #ifndef CONFIG_USER_ONLY
 void arc_cpu_do_interrupt(CPUState *cpu);
 hwaddr arc_cpu_get_phys_page_debug(CPUState *cpu, vaddr addr);
+bool arc_tlb_fill(CPUState *cs, vaddr address, int size,
+                  MMUAccessType access_type, int mmu_idx,
+                  bool probe, uintptr_t retaddr);
 void arc_cpu_do_transaction_failed(CPUState *cpu, hwaddr physaddr, vaddr addr,
                                    unsigned size, MMUAccessType access_type,
                                    int mmu_idx, MemTxAttrs attrs,

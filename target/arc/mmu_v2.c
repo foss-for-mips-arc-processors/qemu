@@ -71,6 +71,11 @@ static int arc_mmu_page_prot(uint32_t pd1, bool user)
     return prot;
 }
 
+bool arc_mmu_is_enabled(CPUARCState *env)
+{
+    return env->aux_mmu_pid.enabled;
+}
+
 /*
  * Translate a virtual address to a physical address. Side-effect free: the
  * caller decides whether to update TLBPD0 and raise an exception.
@@ -84,12 +89,7 @@ ARCMMUTranslateResult arc_mmu_translate(CPUARCState *env, target_ulong vaddr,
     int matches = 0;
     int page_prot;
 
-    /* When the MMU is disabled every address is mapped directly */
-    if (!env->aux_mmu_pid.enabled) {
-        *paddr = vaddr;
-        *prot = PAGE_READ | PAGE_WRITE | PAGE_EXEC;
-        return ARC_MMU_TRANSLATE_OK;
-    }
+    g_assert(arc_mmu_is_enabled(env));
 
     /* The upper 2 GB are not translated and reserved for the kernel */
     if (vaddr >= ARC_MMU_TRANSLATED_END) {

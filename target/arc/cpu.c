@@ -13,7 +13,6 @@
 #include "gdbstub.h"
 #ifndef CONFIG_USER_ONLY
 #include "timer.h"
-#include "mmu.h"
 #include "irq.h"
 #endif
 
@@ -567,7 +566,7 @@ static const TCGCPUOps arc_tcg_ops = {
     .record_sigsegv = arc_cpu_record_sigsegv,
     .record_sigbus = arc_cpu_record_sigbus,
 #else
-    .tlb_fill = arc_mmu_tlb_fill,
+    .tlb_fill = arc_tlb_fill,
     .cpu_exec_interrupt = arc_cpu_exec_interrupt,
     .cpu_exec_halt = arc_cpu_has_work,
     .cpu_exec_reset = cpu_reset,

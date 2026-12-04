@@ -29,7 +29,7 @@ arc_system_ss.add(files(
   'aux_helper.c',
   'cache.c',
   'irq.c',
-  'mmu.c',
+  'memory.c',
   'semihosting.c',
   'timer.c'
 ))

@@ -275,6 +275,11 @@ static ARCMMUTranslateResult arc_mmu_walk(CPUARCState *env, const ARCMMUGeometry
     }
 }
 
+bool arc_mmu_is_enabled(CPUARCState *env)
+{
+    return FIELD_EX32(env->aux_mmu_ctrl, AUX_MMU_CTRL, EN);
+}
+
 ARCMMUTranslateResult arc_mmu_translate(CPUARCState *env, target_ulong vaddr,
                                MMUAccessType type, bool user, bool debug,
                                hwaddr *paddr, int *prot)
@@ -284,11 +289,7 @@ ARCMMUTranslateResult arc_mmu_translate(CPUARCState *env, target_ulong vaddr,
     uint32_t t1sz;
     ARCMMURegion region;
 
-    if (!FIELD_EX32(env->aux_mmu_ctrl, AUX_MMU_CTRL, EN)) {
-        *paddr = vaddr;
-        *prot = PAGE_READ | PAGE_WRITE | PAGE_EXEC;
-        return ARC_MMU_TRANSLATE_OK;
-    }
+    g_assert(arc_mmu_is_enabled(env));
 
     mmu_type = arc_mmu_get_type(env);
     t0sz = arc_mmu_sanitize_tsz(mmu_type, FIELD_EX32(env->aux_mmu_ttbc, AUX_MMU_TTBC, T0SZ));
