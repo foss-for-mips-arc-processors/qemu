@@ -10,7 +10,10 @@ ARC_MCPU ?= hs6x
 NSIM_PROPS ?= nsim_isa_family=arc64 nsim_isa_core=0 \
 	nsim_isa_m128_option=1 nsim_isa_atomic_option=2 \
 	nsim_isa_unaligned_option=1 nsim_isa_pc_size=64 \
-	nsim_isa_addr_size=64 nsim_isa_shift_option=3
+	nsim_isa_addr_size=64 nsim_isa_shift_option=3 \
+	nsim_isa_enable_timer_0=1 nsim_isa_timer_0_int_level=1 \
+	nsim_isa_enable_timer_1=1 nsim_isa_timer_1_int_level=1 \
+	nsim_isa_rtc_option=1
 
 ARC64_SYSTEM_SRC = $(SRC_PATH)/tests/tcg/arc64/system
 VPATH += $(ARC64_SYSTEM_SRC)

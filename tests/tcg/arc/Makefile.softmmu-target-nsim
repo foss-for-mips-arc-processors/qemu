@@ -10,7 +10,7 @@ CLEANFILES += arc-cflags.stamp
 FORCE:
 arc-cflags.stamp: FORCE
 	@echo '$(CFLAGS)' | cmp -s - $@ || echo '$(CFLAGS)' > $@
-$(CRT_OBJS) $(MINILIB_OBJS) $(MPU_LIB_OBJS): arc-cflags.stamp
+$(CRT_OBJS) $(MINILIB_OBJS) $(MPU_LIB_OBJS) $(TIMER_LIB_OBJS): arc-cflags.stamp
 
 ifeq ($(ARC_NSIM),1)
 NSIMDRV ?= nsimdrv
@@ -29,7 +29,9 @@ NSIM_PROPS ?= nsim_isa_family=av2em nsim_isa_core=6 arcver=0x46 \
 	nsim_isa_mpy_option=3 nsim_isa_shift_option=3 \
 	nsim_isa_fpus_option=1 nsim_isa_fpuda_option=1 \
 	nsim_isa_fpu_fast_mpy_option=1 nsim_isa_enable_timer_0=1 \
-	nsim_isa_timer_0_int_level=1 nsim_isa_number_of_interrupts=8 \
+	nsim_isa_timer_0_int_level=1 nsim_isa_enable_timer_1=1 \
+	nsim_isa_timer_1_int_level=1 nsim_isa_rtc_option=1 \
+	nsim_isa_number_of_interrupts=8 \
 	nsim_isa_number_of_levels=2 nsim_isa_number_of_external_interrupts=7 \
 	nsim_isa_intvbase_preset=0x0 nsim_isa_acg_option=1
 else
@@ -39,7 +41,10 @@ NSIM_PROPS ?= nsim_isa_family=av2hs nsim_isa_core=4 \
 	nsim_isa_ll64_option=1 nsim_isa_unaligned_option=1 \
 	nsim_isa_div_rem_option=2 nsim_isa_swap_option=1 \
 	nsim_isa_bitscan_option=1 nsim_isa_mpy_option=9 \
-	nsim_isa_shift_option=3
+	nsim_isa_shift_option=3 \
+	nsim_isa_enable_timer_0=1 nsim_isa_timer_0_int_level=1 \
+	nsim_isa_enable_timer_1=1 nsim_isa_timer_1_int_level=1 \
+	nsim_isa_rtc_option=1
 endif
 NSIM_OPTS = $(addprefix -p ,$(NSIM_PROPS)) \
 	-on nsim_emt -on enable_exceptions
@@ -50,6 +55,9 @@ CFLAGS += -DARC_NSIM
 run-test_mpu_v2_%: NSIM_MPU_PROPS = mpu_version=2 mpu_regions=16
 run-test_mpu_v3_%: NSIM_MPU_PROPS = mpu_version=3 mpu_regions=16
 run-test_mpu_%: NSIM_PROPS += $(NSIM_MPU_PROPS)
+
+# test_timer_absent runs without timer 1 and the RTC, as for QEMU
+run-test_timer_absent: NSIM_PROPS += nsim_isa_enable_timer_1=0 nsim_isa_rtc_option=0
 
 # nSIM keeps the base address bits [31:5] in MPU_RDBn on HS even with MPU
 # version 2, QEMU keeps the bits of the version only ([31:11])

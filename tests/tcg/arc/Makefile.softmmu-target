@@ -31,6 +31,21 @@ else
 ARC_TESTS := $(filter-out $(ARC_MPU_TESTS), $(ARC_TESTS))
 endif
 
+# The timer and RTC tests use timer_lib.c and run on all targets. The ones of
+# the RTC with RTC_HIGH are for 32-bit RTC_LOW and the one with 64-bit RTC_LOW
+# is for ARC64 only.
+TIMER_LIB_OBJS = timer_lib.o
+ARC_TIMER_TESTS = $(filter test_timer_% test_rtc_%, $(ARC_TESTS))
+$(ARC_TIMER_TESTS): $(TIMER_LIB_OBJS)
+$(ARC_TIMER_TESTS): CRT_OBJS += $(TIMER_LIB_OBJS)
+# test_timer_absent runs without timer 1 and the RTC
+run-test_timer_absent: ARC_CPU_PROPS = ,has-timer1=false,has-rtc=false
+ifeq ($(TARGET_NAME),arc64)
+ARC_TESTS := $(filter-out test_rtc_atomic, $(ARC_TESTS))
+else
+ARC_TESTS := $(filter-out test_rtc_64bit, $(ARC_TESTS))
+endif
+
 ifeq ($(ARC_CPU),arcem)
 ARC_MCPU ?= em
 else
@@ -48,7 +63,7 @@ LDFLAGS += -static -nostdlib $(CRT_OBJS) $(MINILIB_OBJS) -lgcc \
 	-Wl,--no-warn-rwx-segments
 
 # building head blobs
-.PRECIOUS: $(CRT_OBJS) $(MPU_LIB_OBJS)
+.PRECIOUS: $(CRT_OBJS) $(MPU_LIB_OBJS) $(TIMER_LIB_OBJS)
 
 %.o: $(CRT_PATH)/%.c
 	$(CC) $(CFLAGS) $(EXTRA_CFLAGS) -c $< -o $@
