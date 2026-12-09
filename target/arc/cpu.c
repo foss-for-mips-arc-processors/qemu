@@ -13,6 +13,7 @@
 #include "gdbstub.h"
 #ifndef CONFIG_USER_ONLY
 #include "timer.h"
+#include "mpu.h"
 #include "irq.h"
 #endif
 
@@ -180,6 +181,10 @@ static void arc_cpu_reset_hold(Object *obj, ResetType type)
     env->aux_status32.register_bank = 0;
     env->gpr[ARC_REGNUM_PCL] = 0;
 
+#if defined(TARGET_ARCV2) && !defined(CONFIG_USER_ONLY)
+    arc_mpu_reset(env);
+#endif
+
     env->aux_int_vector_base = FIELD_EX32(cpu->aux_vecbase_ac_build, AUX_VECBASE_AC_BUILD, ADDR);
     env->aux_int_vector_base <<= ARC_INT_VECTOR_BASE_ALIGNMENT_BITS;
 
@@ -230,6 +235,20 @@ static void arc_cpu_realize(DeviceState *dev, Error **errp)
     ARCCPU *cpu = ARC_CPU(dev);
     ARCCPUClass *acc = ARC_CPU_GET_CLASS(dev);
     Error *local_err = NULL;
+
+#if defined(TARGET_ARCV2) && !defined(CONFIG_USER_ONLY)
+    if (!arc_mpu_is_valid_region_count(cpu->cfg.mpu_num_regions)) {
+        error_setg(errp, "unsupported mpu-num-regions %u (0, 1, 2, 4, 8 or 16)",
+                   cpu->cfg.mpu_num_regions);
+        return;
+    }
+
+    if (!arc_mpu_is_valid_version(cpu->cfg.mpu_version)) {
+        error_setg(errp, "unsupported mpu-version %u (2 or 3)",
+                   cpu->cfg.mpu_version);
+        return;
+    }
+#endif
 
     cpu_exec_realizefn(cs, &local_err);
     if (local_err != NULL) {
@@ -584,6 +603,10 @@ static const Property arc_properties[] = {
     DEFINE_PROP_BOOL("has-timer0", ArchCPU, cfg.has_timer0, true),
     DEFINE_PROP_BOOL("has-timer1", ArchCPU, cfg.has_timer1, true),
     DEFINE_PROP_UINT32("freq-hz", ArchCPU, cfg.freq_hz, 100000000),
+#ifdef TARGET_ARCV2
+    DEFINE_PROP_UINT32("mpu-num-regions", ArchCPU, cfg.mpu_num_regions, ARC_MPU_BUILD_REGIONS_MAX),
+    DEFINE_PROP_UINT32("mpu-version", ArchCPU, cfg.mpu_version, ARC_MPU_BUILD_VERSION_3),
+#endif
 #ifdef TARGET_ARCV3_64
     DEFINE_PROP_UINT32("mmu-type", ArchCPU, cfg.mmu_type, 1),
 #endif

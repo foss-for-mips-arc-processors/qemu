@@ -1111,4 +1111,8 @@ static inline void arc_unpack_aux_dc_ctrl(arc_aux_dc_ctrl_t *reg, uint32_t value
     reg->region_operation = FIELD_EX32(value, AUX_DC_CTRL, RGN_OP);
 }
 
+#ifdef TARGET_ARCV2
+#include "aux_mpu.h"
+#endif
+
 #endif

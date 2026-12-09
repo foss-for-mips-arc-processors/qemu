@@ -91,6 +91,9 @@ typedef enum {
 #define ARC_EXCP_PROTV_PARAM_MPU 0x4
 #define ARC_EXCP_PROTV_PARAM_MMU 0x8
 
+/* The largest number of MPU regions of MPU version 2 */
+#define ARC_MPU_MAX_REGIONS 16
+
 #define ARC_EXCP_INST_ERROR_PARAM_TLB_CMD 0x1
 
 #define ARC_EXCP_EXTENSION_PARAM_FPU_IV 0x01
@@ -238,6 +241,11 @@ typedef struct CPUArchState {
     float_status fp_status;
     arc_aux_fpu_ctrl_t aux_fpu_ctrl;
     arc_aux_fpu_status_t aux_fpu_status;
+
+    uint32_t aux_mpu_en;
+    uint32_t aux_mpu_ecr;
+    uint32_t aux_mpu_rdb[ARC_MPU_MAX_REGIONS];
+    uint32_t aux_mpu_rdp[ARC_MPU_MAX_REGIONS];
 #endif
 
     /* Fields up to this point are cleared by a CPU reset */
@@ -255,6 +263,10 @@ typedef struct {
     bool has_timer0;
     bool has_timer1;
     uint32_t freq_hz; /* CPU frequency in Hz, used to drive the timers */
+#ifdef TARGET_ARCV2
+    uint32_t mpu_num_regions; /* 0 when the MPU is not configured */
+    uint32_t mpu_version;     /* MPU_BUILD.VERSION: 2 or 3 */
+#endif
 #ifdef TARGET_ARCV3_64
     uint32_t mmu_type; /* MMU_BUILD.TYPE: 1=V48-4K, 2=V48-16K, 3=V48-64K */
 #endif
@@ -335,6 +347,7 @@ hwaddr arc_cpu_get_phys_page_debug(CPUState *cpu, vaddr addr);
 bool arc_tlb_fill(CPUState *cs, vaddr address, int size,
                   MMUAccessType access_type, int mmu_idx,
                   bool probe, uintptr_t retaddr);
+bool arc_access_is_rmw(CPUState *cs, MMUAccessType access_type, uintptr_t retaddr);
 void arc_cpu_do_transaction_failed(CPUState *cpu, hwaddr physaddr, vaddr addr,
                                    unsigned size, MMUAccessType access_type,
                                    int mmu_idx, MemTxAttrs attrs,

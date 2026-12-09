@@ -8,6 +8,7 @@
 #include "exec/helper-proto.h"
 #include "timer.h"
 #include "mmu.h"
+#include "mpu.h"
 #include "cache.h"
 #include "irq.h"
 
@@ -507,6 +508,9 @@ static arc_aux_record_t aux_records[] = {
     {"BCR_VER",              0x060, ARC_AUX_PERM_R,  arc_aux_bcr_ver_read,              NULL},
     {"BTA_LINK_BUILD",       0x063, ARC_AUX_PERM_R,  arc_aux_bta_link_build_read,       NULL},
     {"VEC_BASE_AC_BUILD",    0x068, ARC_AUX_PERM_R,  arc_aux_vecbase_ac_build_read,     NULL},
+#ifdef TARGET_ARCV2
+    {"MPU_BUILD",            0x06D, ARC_AUX_PERM_R,  arc_mpu_build_read,                NULL},
+#endif
     {"RF_BUILD",             0x06E, ARC_AUX_PERM_R,  arc_aux_rf_build_read,             NULL},
     {"MMU_BUILD",            0x06F, ARC_AUX_PERM_R,  arc_aux_mmu_build_read,            NULL},
     {"D_CACHE_BUILD",        0x072, ARC_AUX_PERM_R,  arc_aux_d_cache_build_read,        NULL},
@@ -559,6 +563,9 @@ static arc_aux_record_t aux_records[] = {
     {"ERSTATUS",             0x402, ARC_AUX_PERM_RW, arc_aux_erstatus_read,             arc_aux_erstatus_write},
     {"ECR",                  0x403, ARC_AUX_PERM_RW, arc_aux_ecr_read,                  arc_aux_ecr_write},
     {"EFA",                  0x404, ARC_AUX_PERM_RW, arc_aux_efa_read,                  arc_aux_efa_write},
+#ifdef TARGET_ARCV2
+    {"MPU_EN",               0x409, ARC_AUX_PERM_RW, arc_mpu_en_read,                   arc_mpu_en_write},
+#endif
     {"ICAUSE",               0x40A, ARC_AUX_PERM_R,  arc_aux_icause_read,               NULL},
     {"IRQ_SELECT",           0x40B, ARC_AUX_PERM_RW, arc_aux_irq_select_read,           arc_aux_irq_select_write},
     {"IRQ_ENABLE",           0x40C, ARC_AUX_PERM_RW, arc_aux_irq_enable_read,           arc_aux_irq_enable_write},
@@ -567,6 +574,9 @@ static arc_aux_record_t aux_records[] = {
     {"BTA",                  0x412, ARC_AUX_PERM_RW, arc_aux_bta_read,                  arc_aux_bta_write},
     {"IRQ_PULSE_CANCEL",     0x415, ARC_AUX_PERM_W,  NULL,                              arc_aux_irq_pulse_cancel_write},
     {"IRQ_PENDING",          0x416, ARC_AUX_PERM_R,  arc_aux_irq_pending_read,          NULL},
+#ifdef TARGET_ARCV2
+    {"MPU_ECR",              0x420, ARC_AUX_PERM_R,  arc_mpu_ecr_read,                  NULL},
+#endif
 
 #ifdef TARGET_ARCV2
     {"TLBPD0",               0x460, ARC_AUX_PERM_RW, arc_aux_tlbpd0_read,               arc_aux_tlbpd0_write},
@@ -617,10 +627,70 @@ static bool arc_aux_is_bcr(target_ulong aux_regnum)
     }
 }
 
+#ifdef TARGET_ARCV2
+/*
+ * MPU_RDBn (0x422 + 2n) and MPU_RDPn (0x423 + 2n) for the regions n = 0..15:
+ * kernel-only groups of registers, one function for each group
+ */
+static bool arc_aux_is_mpu_region_reg(target_ulong aux_regnum)
+{
+    return aux_regnum >= ARC_AUX_REGNUM_MPU_RDB0 &&
+           aux_regnum <= ARC_AUX_REGNUM_MPU_LAST;
+}
+
+static uint32_t arc_aux_mpu_region(target_ulong aux_regnum)
+{
+    return (aux_regnum - ARC_AUX_REGNUM_MPU_RDB0) / 2;
+}
+
+static bool arc_aux_is_mpu_rdp(target_ulong aux_regnum)
+{
+    return (aux_regnum - ARC_AUX_REGNUM_MPU_RDB0) % 2 == 1;
+}
+
+static target_ulong arc_aux_mpu_region_read(CPUARCState *env, target_ulong aux_regnum,
+                                            uintptr_t retaddr)
+{
+    uint32_t region = arc_aux_mpu_region(aux_regnum);
+
+    if (arc_in_user_mode(env)) {
+        arc_aux_raise_privilege_violation(env, retaddr);
+    }
+
+    if (arc_aux_is_mpu_rdp(aux_regnum)) {
+        return arc_mpu_rdp_read(env, region, retaddr);
+    } else {
+        return arc_mpu_rdb_read(env, region, retaddr);
+    }
+}
+
+static void arc_aux_mpu_region_write(CPUARCState *env, target_ulong aux_regnum,
+                                     target_ulong value, uintptr_t retaddr)
+{
+    uint32_t region = arc_aux_mpu_region(aux_regnum);
+
+    if (arc_in_user_mode(env)) {
+        arc_aux_raise_privilege_violation(env, retaddr);
+    }
+
+    if (arc_aux_is_mpu_rdp(aux_regnum)) {
+        arc_mpu_rdp_write(env, region, value, retaddr);
+    } else {
+        arc_mpu_rdb_write(env, region, value, retaddr);
+    }
+}
+#endif
+
 static target_ulong do_aux_reg_read_tl(CPUARCState *env, target_ulong aux_regnum, uintptr_t retaddr)
 {
     arc_aux_record_t *record = NULL;
     ARCAUXPermission permission;
+
+#ifdef TARGET_ARCV2
+    if (arc_aux_is_mpu_region_reg(aux_regnum)) {
+        return arc_aux_mpu_region_read(env, aux_regnum, retaddr);
+    }
+#endif
 
     for (size_t i = 0; i < aux_records_length; i++) {
         if (aux_regnum == aux_records[i].address) {
@@ -687,6 +757,13 @@ static void do_aux_reg_write_tl(CPUARCState *env, target_ulong aux_regnum, targe
 {
     arc_aux_record_t *record = NULL;
     ARCAUXPermission permission;
+
+#ifdef TARGET_ARCV2
+    if (arc_aux_is_mpu_region_reg(aux_regnum)) {
+        arc_aux_mpu_region_write(env, aux_regnum, value, retaddr);
+        return;
+    }
+#endif
 
     for (size_t i = 0; i < aux_records_length; i++) {
         if (aux_regnum == aux_records[i].address) {

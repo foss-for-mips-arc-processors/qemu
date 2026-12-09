@@ -1,6 +1,9 @@
 #include "qemu/osdep.h"
 #include "cpu.h"
 #include "mmu.h"
+#ifdef TARGET_ARCV2
+#include "mpu.h"
+#endif
 #include "exec/cputlb.h"
 #include "exec/target_page.h"
 #include "tcg/insn-start-words.h"
@@ -10,7 +13,7 @@
  * ARC_INSN_START_RMW. Fault on RWM will require raising a distinct exception:
  * ARC_EXCP_TLB_MISS_D_RMW or ARC_EXCP_PROTV_RMW.
  */
-static bool arc_access_is_rmw(CPUState *cs, MMUAccessType access_type, uintptr_t retaddr)
+bool arc_access_is_rmw(CPUState *cs, MMUAccessType access_type, uintptr_t retaddr)
 {
     uint64_t data[INSN_START_WORDS];
 
@@ -30,8 +33,10 @@ static bool arc_access_is_rmw(CPUState *cs, MMUAccessType access_type, uintptr_t
 }
 
 /*
- * Translate an address with the MMU when it is enabled. Without the MMU, a
- * virtual address is used as the physical one.
+ * Translate an address with the MMU or check it with the MPU when one of them
+ * is enabled. Without them, a virtual address is used as the physical one.
+ * A core has either an MMU or an MPU, using both at the same time is not
+ * implemented.
  */
 bool arc_tlb_fill(CPUState *cs, vaddr address, int size,
                   MMUAccessType access_type, int mmu_idx,
@@ -43,6 +48,13 @@ bool arc_tlb_fill(CPUState *cs, vaddr address, int size,
     int prot;
     ARCMMUTranslateResult result;
     bool is_rmw;
+
+#ifdef TARGET_ARCV2
+    if (arc_mpu_is_enabled(env)) {
+        g_assert(!arc_mmu_is_enabled(env));
+        return arc_mpu_tlb_fill(cs, address, access_type, mmu_idx, probe, retaddr);
+    }
+#endif
 
     if (!arc_mmu_is_enabled(env)) {
         paddr = (target_ulong)address;

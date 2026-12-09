@@ -34,7 +34,7 @@ arc_system_ss.add(files(
   'timer.c'
 ))
 
-arc_system_ss.add(when: 'TARGET_ARCV2', if_true: files('mmu_v2.c'))
+arc_system_ss.add(when: 'TARGET_ARCV2', if_true: files('mmu_v2.c', 'mpu.c'))
 arc_system_ss.add(when: 'TARGET_ARCV3_32', if_true: files('mmu_v3.c'))
 arc_system_ss.add(when: 'TARGET_ARCV3_64', if_true: files('mmu_v3.c'))
 
