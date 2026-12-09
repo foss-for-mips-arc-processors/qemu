@@ -25,6 +25,9 @@
 #define ARC_AUX_REGNUM_ECR             0x403
 #define ARC_AUX_REGNUM_EFA             0x404
 #define ARC_AUX_REGNUM_BTA             0x412
+#define ARC_AUX_REGNUM_RTC_CTRL        0x103
+#define ARC_AUX_REGNUM_RTC_LOW         0x104
+#define ARC_AUX_REGNUM_RTC_HIGH        0x105
 
 /*
  * Core register file configuration register
@@ -536,6 +539,20 @@ static inline uint32_t arc_filter_aux_timer_control(uint32_t reg)
 
     return res;
 }
+
+/*
+ * RTC control register
+ * RTC_CTRL, 0x103, rW
+ *
+ * E[0] - the RTC counts while it is set
+ * C[1] - writing 1 clears the RTC count, always reads as 0
+ * A0[30], A1[31] - the atomicity of reads of RTC_LOW and RTC_HIGH, see timer.c
+ */
+
+FIELD(AUX_RTC_CTRL, E,  0, 1)
+FIELD(AUX_RTC_CTRL, C,  1, 1)
+FIELD(AUX_RTC_CTRL, A0, 30, 1)
+FIELD(AUX_RTC_CTRL, A1, 31, 1)
 
 /*
  * Timers configuration register

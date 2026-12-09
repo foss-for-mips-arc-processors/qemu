@@ -4,6 +4,7 @@
 #include "accel/tcg/cpu-ldst.h"
 #include "cpu.h"
 #include "irq.h"
+#include "timer.h"
 
 /* TODO: Set ECT.P=1 when exception is generated from IRQ's prologue */
 
@@ -253,6 +254,9 @@ bool arc_cpu_exec_interrupt(CPUState *cs, int interrupt_request)
     arc_aux_irq_status_t *banked_irq = &env->aux_irq_bank[irq_number];
 
     qemu_log_mask(CPU_LOG_INT, "arc: irq: start handling irq=%u pc=" TARGET_FMT_lx "\n", irq_number, env->pc);
+
+    /* An interrupt breaks an atomic read of the RTC */
+    arc_rtc_atomic_clear(env);
 
     /* Set U bit in AUX_IRQ_ACT if it's a first interrupt */
     if (env->aux_irq_act.active == 0) {

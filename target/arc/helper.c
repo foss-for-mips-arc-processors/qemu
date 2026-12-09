@@ -12,6 +12,7 @@
 #include "system/runstate.h"
 #include "semihosting/semihost.h"
 #include "irq.h"
+#include "timer.h"
 #endif
 
 G_GNUC_PRINTF(1, 2) void arc_exit_with_error(const char *fmt, ...)
@@ -176,6 +177,9 @@ void arc_cpu_do_interrupt(CPUState *cs)
     } else {
         env->excp_double_fault = false;
     }
+
+    /* An exception breaks an atomic read of the RTC */
+    arc_rtc_atomic_clear(env);
 
     /* Reset ECR before processing a new exception */
     arc_unpack_aux_ecr(&env->aux_ecr, 0);

@@ -195,6 +195,14 @@ typedef struct CPUArchState {
     target_ulong aux_timer_limit[ARC_NR_OF_TIMERS];
     uint64_t     timer_last_clk[ARC_NR_OF_TIMERS]; /* Virtual time (ns) when COUNTn was last 0 */
 
+    /* RTC, see timer.c */
+    uint64_t rtc_count;     /* The count at rtc_start_ns, or while stopped */
+    uint64_t rtc_start_ns;  /* Virtual time (ns) when the RTC count was last updated */
+    bool     rtc_enabled;   /* RTC_CTRL.E */
+    bool     rtc_a0;        /* RTC_CTRL.A0 */
+    bool     rtc_a1;        /* RTC_CTRL.A1 */
+    uint32_t rtc_high_seen; /* RTC_HIGH at the last RTC_LOW read */
+
 #ifdef TARGET_ARCV2
     /* ARCv2 MMU registers */
     uint32_t aux_mmu_tlbpd0;
@@ -262,6 +270,7 @@ typedef struct {
     bool firq;
     bool has_timer0;
     bool has_timer1;
+    bool has_rtc;
     uint32_t freq_hz; /* CPU frequency in Hz, used to drive the timers */
 #ifdef TARGET_ARCV2
     uint32_t mpu_num_regions; /* 0 when the MPU is not configured */

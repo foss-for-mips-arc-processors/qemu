@@ -550,6 +550,11 @@ static arc_aux_record_t aux_records[] = {
     {"COUNT1",               0x100, ARC_AUX_PERM_RW, arc_aux_timer1_count_read,         arc_aux_timer1_count_write},
     {"CONTROL1",             0x101, ARC_AUX_PERM_RW, arc_aux_timer1_control_read,       arc_aux_timer1_control_write},
     {"LIMIT1",               0x102, ARC_AUX_PERM_RW, arc_aux_timer1_limit_read,         arc_aux_timer1_limit_write},
+    {"RTC_CTRL",             0x103, ARC_AUX_PERM_rW, arc_aux_rtc_ctrl_read,             arc_aux_rtc_ctrl_write},
+    {"RTC_LOW",              0x104, ARC_AUX_PERM_r,  arc_aux_rtc_low_read,              NULL},
+#ifndef TARGET_ARCV3_64
+    {"RTC_HIGH",             0x105, ARC_AUX_PERM_r,  arc_aux_rtc_high_read,             NULL},
+#endif
     {"IRQ_PRIORITY_PENDING", 0x200, ARC_AUX_PERM_R,  arc_aux_irq_priority_pending_read, NULL},
     {"AUX_IRQ_HINT",         0x201, ARC_AUX_PERM_RW, arc_aux_irq_hint_read,             arc_aux_irq_hint_write},
     {"IRQ_PRIORITY",         0x206, ARC_AUX_PERM_RW, arc_aux_irq_priority_read,         arc_aux_irq_priority_write},

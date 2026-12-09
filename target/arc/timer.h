@@ -27,4 +27,13 @@ void arc_aux_timer1_limit_write(CPUARCState *env, target_ulong value, uintptr_t 
 
 target_ulong arc_aux_timer_build_read(CPUARCState *env, uintptr_t retaddr);
 
+void arc_rtc_atomic_clear(CPUARCState *env);
+
+target_ulong arc_aux_rtc_ctrl_read(CPUARCState *env, uintptr_t retaddr);
+void arc_aux_rtc_ctrl_write(CPUARCState *env, target_ulong value, uintptr_t retaddr);
+target_ulong arc_aux_rtc_low_read(CPUARCState *env, uintptr_t retaddr);
+#ifndef TARGET_ARCV3_64
+target_ulong arc_aux_rtc_high_read(CPUARCState *env, uintptr_t retaddr);
+#endif
+
 #endif /* ARC_TIMER_H */

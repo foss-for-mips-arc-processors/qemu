@@ -348,7 +348,7 @@ static void arc_cpu_realize(DeviceState *dev, Error **errp)
 #endif
     cpu->aux_timer_build = FIELD_DP32(cpu->aux_timer_build, AUX_TIMER_BUILD, TIMER0, cpu->cfg.has_timer0);
     cpu->aux_timer_build = FIELD_DP32(cpu->aux_timer_build, AUX_TIMER_BUILD, TIMER1, cpu->cfg.has_timer1);
-    cpu->aux_timer_build = FIELD_DP32(cpu->aux_timer_build, AUX_TIMER_BUILD, RTC, false);
+    cpu->aux_timer_build = FIELD_DP32(cpu->aux_timer_build, AUX_TIMER_BUILD, RTC, cpu->cfg.has_rtc);
     cpu->aux_timer_build = FIELD_DP32(cpu->aux_timer_build, AUX_TIMER_BUILD, PRIORITY0, 0);
     cpu->aux_timer_build = FIELD_DP32(cpu->aux_timer_build, AUX_TIMER_BUILD, PRIORITY1, 0);
 
@@ -602,6 +602,7 @@ static const Property arc_properties[] = {
     DEFINE_PROP_BOOL("firq", ArchCPU, cfg.firq, true),
     DEFINE_PROP_BOOL("has-timer0", ArchCPU, cfg.has_timer0, true),
     DEFINE_PROP_BOOL("has-timer1", ArchCPU, cfg.has_timer1, true),
+    DEFINE_PROP_BOOL("has-rtc", ArchCPU, cfg.has_rtc, true),
     DEFINE_PROP_UINT32("freq-hz", ArchCPU, cfg.freq_hz, 100000000),
 #ifdef TARGET_ARCV2
     DEFINE_PROP_UINT32("mpu-num-regions", ArchCPU, cfg.mpu_num_regions, ARC_MPU_BUILD_REGIONS_MAX),
