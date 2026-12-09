@@ -10,6 +10,7 @@
 #include "accel/tcg/cpu-ops.h"
 #include "accel/tcg/cpu-ldst.h"
 #include "hw/qdev-properties.h"
+#include "qapi/visitor.h"
 #include "gdbstub.h"
 #ifndef CONFIG_USER_ONLY
 #include "timer.h"
@@ -423,13 +424,9 @@ static void arc_cpu_realize(DeviceState *dev, Error **errp)
 #endif
 
 #ifdef TARGET_ARCV3_64
-    if (cpu->cfg.mmu_type < 1 || cpu->cfg.mmu_type > 3) {
-        error_setg(errp, "mmu-type must be 1 (V48-4K), 2 (V48-16K) "
-                   "or 3 (V48-64K)");
-        return;
-    }
+    /* MMU_BUILD.TYPE: 1 = V48-4K, 2 = V48-16K, 3 = V48-64K */
     cpu->aux_mmu_build = FIELD_DP32(cpu->aux_mmu_build, AUX_MMU_BUILD, TYPE,
-                                    cpu->cfg.mmu_type);
+                                    cpu->cfg.mmu_type + 1);
 #endif
 
     /*
@@ -595,6 +592,50 @@ static const TCGCPUOps arc_tcg_ops = {
 #endif
 };
 
+#ifdef TARGET_ARCV3_64
+/* Values of the "mmu-type" property, MMU_BUILD.TYPE is the value plus one */
+typedef enum {
+    ARC_MMU_TYPE_PROP_V48_4K,
+    ARC_MMU_TYPE_PROP_V48_16K,
+    ARC_MMU_TYPE_PROP_V48_64K,
+    ARC_MMU_TYPE_PROP_END
+} ArcMMUTypeProp;
+
+static const QEnumLookup arc_mmu_type_lookup = {
+    .array = (const char *const[]) {
+        [ARC_MMU_TYPE_PROP_V48_4K]  = "v48-4k",
+        [ARC_MMU_TYPE_PROP_V48_16K] = "v48-16k",
+        [ARC_MMU_TYPE_PROP_V48_64K] = "v48-64k",
+    },
+    .size = ARC_MMU_TYPE_PROP_END
+};
+
+static void arc_prop_mmu_type_access(Object *obj, Visitor *v,
+                                     const char *name, void *opaque,
+                                     Error **errp)
+{
+    int *ptr = object_field_prop_ptr(obj, opaque);
+
+    visit_type_enum(v, name, ptr, &arc_mmu_type_lookup, errp);
+}
+
+static void arc_prop_mmu_type_set_default(ObjectProperty *op,
+                                          const Property *prop)
+{
+    object_property_set_default_str(op,
+        qapi_enum_lookup(&arc_mmu_type_lookup, prop->defval.i));
+}
+
+static const PropertyInfo arc_prop_mmu_type = {
+    .type = "ArcMMUType",
+    .description = "v48-4k/v48-16k/v48-64k",
+    .enum_table = &arc_mmu_type_lookup,
+    .get = arc_prop_mmu_type_access,
+    .set = arc_prop_mmu_type_access,
+    .set_default_value = arc_prop_mmu_type_set_default,
+};
+#endif
+
 static const Property arc_properties[] = {
     DEFINE_PROP_BOOL("enable-exceptions", ArchCPU, cfg.enable_exceptions, true),
     DEFINE_PROP_BOOL("exit-on-halt", ArchCPU, cfg.exit_on_halt, true),
@@ -609,7 +650,8 @@ static const Property arc_properties[] = {
     DEFINE_PROP_UINT32("mpu-version", ArchCPU, cfg.mpu_version, ARC_MPU_BUILD_VERSION_3),
 #endif
 #ifdef TARGET_ARCV3_64
-    DEFINE_PROP_UINT32("mmu-type", ArchCPU, cfg.mmu_type, 1),
+    DEFINE_PROP_UNSIGNED("mmu-type", ArchCPU, cfg.mmu_type,
+                         ARC_MMU_TYPE_PROP_V48_4K, arc_prop_mmu_type, int),
 #endif
 };
 

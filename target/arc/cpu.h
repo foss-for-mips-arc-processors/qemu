@@ -277,7 +277,7 @@ typedef struct {
     uint32_t mpu_version;     /* MPU_BUILD.VERSION: 2 or 3 */
 #endif
 #ifdef TARGET_ARCV3_64
-    uint32_t mmu_type; /* MMU_BUILD.TYPE: 1=V48-4K, 2=V48-16K, 3=V48-64K */
+    int mmu_type; /* property "mmu-type", an ArcMMUTypeProp value */
 #endif
 } ArcCPUConfig;
 
