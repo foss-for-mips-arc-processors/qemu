@@ -45,13 +45,13 @@
  *     1. It's necessary to take a lock through BQL_LOCK_GUARD() because
  *        a QEMU timer callback is called from the different thread
  *        of the main loop with BQL lock.
- *     2. Support of NH, W and TD bits of CONTROLn is not implemented yet.
- *     3. The processor timers are driven by the virtual clock. The
+ *     2. The processor timers are driven by the virtual clock. The
  *        CPU frequency (cfg.freq_hz) is used to convert between counted
  *        clock cycles and nanoseconds.
- *     4. IP=1 only when IE=1 - this is not obvious from PRM
+ *     3. IP=1 only when IE=1 - this is not obvious from PRM
  *
  * TODO: Set IP = 1 immediately when IE == 1 && LIMITn == 0 in arc_timer_rearm()
+ * TODO: Implement support of NH, W and TD bits of CONTROLn.
  */
 
 static uint64_t arc_timer_cycles_to_ns(ARCCPU *cpu, uint64_t cycles)
