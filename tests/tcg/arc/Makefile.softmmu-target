@@ -13,6 +13,24 @@ ARC_TESTS = $(patsubst $(ARC_SYSTEM_SRC)/%.c, %, $(ARC_TEST_SRCS))
 ARC_ASM_TEST_SRCS = $(wildcard $(ARC_SYSTEM_SRC)/test_*.S)
 ARC_ASM_TESTS = $(patsubst $(ARC_SYSTEM_SRC)/%.S, %, $(ARC_ASM_TEST_SRCS))
 
+# The MPU tests use mpu_lib.c and run with the default 16 MPU regions, with
+# MPU version 2 for test_mpu_v2_* and version 3 for test_mpu_v3_*. Only ARCv2
+# has an MPU. The test_mpu_v2_cross_* tests make unaligned accesses, which EM
+# does not have.
+MPU_LIB_OBJS = mpu_lib.o
+ARC_MPU_TESTS = $(filter test_mpu_%, $(ARC_TESTS))
+ifeq ($(TARGET_NAME),arc)
+$(ARC_MPU_TESTS): $(MPU_LIB_OBJS)
+$(ARC_MPU_TESTS): CRT_OBJS += $(MPU_LIB_OBJS)
+run-test_mpu_v2_%: ARC_CPU_PROPS = ,mpu-version=2
+run-test_mpu_v3_%: ARC_CPU_PROPS = ,mpu-version=3
+ifeq ($(ARC_CPU),arcem)
+ARC_TESTS := $(filter-out test_mpu_v2_cross_%, $(ARC_TESTS))
+endif
+else
+ARC_TESTS := $(filter-out $(ARC_MPU_TESTS), $(ARC_TESTS))
+endif
+
 ifeq ($(ARC_CPU),arcem)
 ARC_MCPU ?= em
 else
@@ -30,7 +48,7 @@ LDFLAGS += -static -nostdlib $(CRT_OBJS) $(MINILIB_OBJS) -lgcc \
 	-Wl,--no-warn-rwx-segments
 
 # building head blobs
-.PRECIOUS: $(CRT_OBJS)
+.PRECIOUS: $(CRT_OBJS) $(MPU_LIB_OBJS)
 
 %.o: $(CRT_PATH)/%.c
 	$(CC) $(CFLAGS) $(EXTRA_CFLAGS) -c $< -o $@
@@ -53,8 +71,15 @@ memory: CFLAGS+=-DCHECK_UNALIGNED=1
 endif
 
 # Running
-QEMU_OPTS += -M arc-sim -cpu $(ARC_CPU) -nographic \
+QEMU_OPTS += -M arc-sim -cpu $(ARC_CPU)$(ARC_CPU_PROPS) -nographic \
 	-semihosting-config enable=on,target=native,chardev=output -kernel
+
+# TODO: QEMU checks both pages of an access that crosses a page border, but
+# the MPU checks only its first byte, see arc_mpu_tlb_fill()
+ifneq ($(ARC_NSIM),1)
+run-test_mpu_v2_cross_page: test_mpu_v2_cross_page
+	$(call skip-test, $<, "QEMU checks both pages of the access")
+endif
 
 # Run on nSIM instead of QEMU if ARC_NSIM=1
 include $(SRC_PATH)/tests/tcg/arc/Makefile.softmmu-target-nsim

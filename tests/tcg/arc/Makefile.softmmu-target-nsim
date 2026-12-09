@@ -10,7 +10,7 @@ CLEANFILES += arc-cflags.stamp
 FORCE:
 arc-cflags.stamp: FORCE
 	@echo '$(CFLAGS)' | cmp -s - $@ || echo '$(CFLAGS)' > $@
-$(CRT_OBJS) $(MINILIB_OBJS): arc-cflags.stamp
+$(CRT_OBJS) $(MINILIB_OBJS) $(MPU_LIB_OBJS): arc-cflags.stamp
 
 ifeq ($(ARC_NSIM),1)
 NSIMDRV ?= nsimdrv
@@ -45,6 +45,17 @@ NSIM_OPTS = $(addprefix -p ,$(NSIM_PROPS)) \
 	-on nsim_emt -on enable_exceptions
 
 CFLAGS += -DARC_NSIM
+
+# The MPU of the MPU tests, as for QEMU
+run-test_mpu_v2_%: NSIM_MPU_PROPS = mpu_version=2 mpu_regions=16
+run-test_mpu_v3_%: NSIM_MPU_PROPS = mpu_version=3 mpu_regions=16
+run-test_mpu_%: NSIM_PROPS += $(NSIM_MPU_PROPS)
+
+# nSIM keeps the base address bits [31:5] in MPU_RDBn on HS even with MPU
+# version 2, QEMU keeps the bits of the version only ([31:11])
+ifneq ($(ARC_CPU),arcem)
+TESTS := $(filter-out test_mpu_v2_rdb_bits, $(TESTS))
+endif
 
 # Skip the multiarch tests and the plugin runs
 undefine MULTIARCH_TESTS
