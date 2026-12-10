@@ -167,6 +167,10 @@ uint32_t HELPER(clri)(CPUARCState *env)
         arc_raise_exception(env, ARC_EXCP_ILLEGAL_INSTRUCTION, 0, GETPC());
     }
 
+    /*
+     * Returned value is in the SETI operand format: bit 5 is always set,
+     * bit 4 is the old STATUS32.IE, bits [3:0] are the old STATUS32.E.
+     */
     uint32_t result = 1 << 5;
 
     result |= env->aux_status32.enable_interrupt << 4;
@@ -183,6 +187,12 @@ void HELPER(seti)(CPUARCState *env, uint32_t src)
         arc_raise_exception(env, ARC_EXCP_PRIVILEGE_VIOLATION, 0, GETPC());
     }
 
+    /*
+     * Bit 5: write both STATUS32.IE and STATUS32.E from the operand.
+     *        Otherwise IE is set to 1 and E is written only if bit 4 is set.
+     * Bit 4: new value of STATUS32.IE (when bit 5 is set) or "write E" flag.
+     * Bits [3:0]: new value of STATUS32.E (interrupt priority threshold).
+     */
     uint32_t bit_5 = (src >> 5) & 1;
     uint32_t bit_4 = (src >> 4) & 1;
     uint32_t bits_e = src & 0xF;
