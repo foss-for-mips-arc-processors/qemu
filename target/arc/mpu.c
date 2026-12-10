@@ -90,8 +90,9 @@ void arc_mpu_reset(CPUARCState *env)
 
 typedef struct {
     bool valid;
-    uint64_t base;
-    uint64_t size;
+    target_ulong base;
+    target_ulong base_mask; /* The mask for a region start*/
+    target_ulong size; /* For the largest size it holds (target_ulong)-1 */
 } arc_mpu_region_t;
 
 static arc_mpu_region_t arc_mpu_read_region(CPUARCState *env, uint32_t region)
@@ -99,7 +100,7 @@ static arc_mpu_region_t arc_mpu_read_region(CPUARCState *env, uint32_t region)
     arc_mpu_region_t r;
     uint32_t size_code;
     uint32_t min_size_code;
-    uint32_t rdb = env->aux_mpu_rdb[region];
+    target_ulong rdb = env->aux_mpu_rdb[region];
     uint32_t rdp = env->aux_mpu_rdp[region];
 
     /*
@@ -115,12 +116,18 @@ static arc_mpu_region_t arc_mpu_read_region(CPUARCState *env, uint32_t region)
         size_code = min_size_code;
     }
 
-    r.size = 1ull << (size_code + 1);
+    if (size_code + 1 >= TARGET_LONG_BITS) {
+        r.base_mask = 0;
+        r.size = (target_ulong)-1;
+    } else {
+        r.base_mask = ~(((target_ulong)1 << (size_code + 1)) - 1);
+        r.size = (target_ulong)1 << (size_code + 1);
+    }
 
     /* The base address is aligned down to the region size */
-    r.base = rdb & ~(r.size - 1);
+    r.base = rdb & r.base_mask;
 
-    r.valid = FIELD_EX32(rdb, AUX_MPU_RDB, V);
+    r.valid = FIELD_EX64(rdb, AUX_MPU_RDB, V);
 
     return r;
 }
@@ -136,7 +143,7 @@ static int arc_mpu_find_region(CPUARCState *env, target_ulong addr)
     for (uint32_t i = 0; i < num_regions; i++) {
         arc_mpu_region_t region = arc_mpu_read_region(env, i);
 
-        if (region.valid && addr >= region.base && addr - region.base < region.size) {
+        if (region.valid && (addr & region.base_mask) == region.base) {
             return i;
         }
     }
@@ -220,8 +227,8 @@ static G_NORETURN void arc_mpu_raise(CPUARCState *env, target_ulong addr,
     env->excp_mem_addr = addr;
 
     qemu_log_mask(CPU_LOG_MMU,
-                  "arc: mpu: protection violation: vaddr=0x%08x region=%d vt=%u\n",
-                  (uint32_t)addr, mr, vt);
+                  "arc: mpu: protection violation: vaddr=0x" TARGET_FMT_lx
+                  " region=%d vt=%u\n", addr, mr, vt);
 
     arc_raise_exception(env, excp, ARC_EXCP_PROTV_PARAM_MPU, retaddr);
 }
@@ -359,14 +366,14 @@ target_ulong arc_mpu_rdb_read(CPUARCState *env, uint32_t region, uintptr_t retad
 void arc_mpu_rdb_write(CPUARCState *env, uint32_t region, target_ulong value,
                        uintptr_t retaddr)
 {
-    uint32_t rdb = value & R_AUX_MPU_RDB_V_MASK;
+    target_ulong rdb = value & R_AUX_MPU_RDB_V_MASK;
 
     arc_mpu_check_region(env, "MPU_RDB", region, retaddr);
 
     if (arc_mpu_version(env) == ARC_MPU_BUILD_VERSION_2) {
-        rdb |= value & R_AUX_MPU_RDB_BASE_ADDRESS_V2_MASK;
+        rdb |= value & ((target_ulong)-1 << R_AUX_MPU_RDB_BASE_ADDRESS_V2_SHIFT);
     } else {
-        rdb |= value & R_AUX_MPU_RDB_BASE_ADDRESS_V3_MASK;
+        rdb |= value & ((target_ulong)-1 << R_AUX_MPU_RDB_BASE_ADDRESS_V3_SHIFT);
     }
 
     env->aux_mpu_rdb[region] = rdb;

@@ -252,7 +252,7 @@ typedef struct CPUArchState {
 
     uint32_t aux_mpu_en;
     uint32_t aux_mpu_ecr;
-    uint32_t aux_mpu_rdb[ARC_MPU_MAX_REGIONS];
+    target_ulong aux_mpu_rdb[ARC_MPU_MAX_REGIONS];
     uint32_t aux_mpu_rdp[ARC_MPU_MAX_REGIONS];
 #endif
 
