@@ -197,10 +197,27 @@ static inline void arc_gen_check_not_lp_count(DisasContext *ctx, uint32_t regnum
 #endif
 }
 
+/*
+ * Raise an exception if the current instruction is in a delay slot.
+ * It's used for instructions that are not allowed in a delay slot,
+ * such as jump or branch.
+ */
 static inline void arc_gen_check_not_delay_slot(DisasContext *ctx)
 {
     if (ctx->in_delay_slot) {
         arc_gen_exception_illegal_instruction_sequence(ctx);
+    }
+}
+
+/*
+ * A jump or a branch with a delay slot (.d) must not have a LIMM operand: LIMM
+ * would be the first instruction of the delay slot. The exception is raised
+ * even if the condition is false.
+ */
+static inline void arc_gen_check_delay_no_limm(DisasContext *ctx, bool delay)
+{
+    if (delay && ctx->has_limm) {
+        arc_gen_exception_illegal_instruction(ctx);
     }
 }
 
@@ -341,6 +358,16 @@ static inline void arc_insn_fetch_limm(DisasContext *ctx)
 {
     if (ctx->has_limm) {
         return;
+    }
+
+    /*
+     * An instruction in the delay slot of a taken branch must not have LIMM.
+     * It is checked here, when the LIMM operand is requested, so the
+     * exception does not depend on the predicate of the instruction and is
+     * raised before the instruction does anything.
+     */
+    if (ctx->in_delay_slot) {
+        arc_gen_exception_illegal_instruction_sequence(ctx);
     }
 
     vaddr addr = ctx->pc + ctx->insn_len;

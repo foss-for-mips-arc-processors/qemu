@@ -31,6 +31,17 @@ else
 ARC_TESTS := $(filter-out $(ARC_MPU_TESTS), $(ARC_TESTS))
 endif
 
+# The delay slot tests expect exceptions and use exc_lib.c, whose handler
+# returns to the test. They are for ARCv2 only.
+EXC_LIB_OBJS = exc_lib.o
+ARC_DELAY_SLOT_TESTS = $(filter test_delay_slot_%, $(ARC_ASM_TESTS))
+ifeq ($(TARGET_NAME),arc)
+$(ARC_DELAY_SLOT_TESTS): $(EXC_LIB_OBJS)
+$(ARC_DELAY_SLOT_TESTS): CRT_OBJS += $(EXC_LIB_OBJS)
+else
+ARC_ASM_TESTS := $(filter-out test_delay_slot_%, $(ARC_ASM_TESTS))
+endif
+
 # The timer and RTC tests use timer_lib.c and run on all targets. The ones of
 # the RTC with RTC_HIGH are for 32-bit RTC_LOW and the one with 64-bit RTC_LOW
 # is for ARC64 only.
@@ -63,7 +74,7 @@ LDFLAGS += -static -nostdlib $(CRT_OBJS) $(MINILIB_OBJS) -lgcc \
 	-Wl,--no-warn-rwx-segments
 
 # building head blobs
-.PRECIOUS: $(CRT_OBJS) $(MPU_LIB_OBJS) $(TIMER_LIB_OBJS)
+.PRECIOUS: $(CRT_OBJS) $(MPU_LIB_OBJS) $(TIMER_LIB_OBJS) $(EXC_LIB_OBJS)
 
 %.o: $(CRT_PATH)/%.c
 	$(CC) $(CFLAGS) $(EXTRA_CFLAGS) -c $< -o $@
@@ -73,7 +84,7 @@ LDFLAGS += -static -nostdlib $(CRT_OBJS) $(MINILIB_OBJS) -lgcc \
 	$(CC) $(CFLAGS) $(EXTRA_CFLAGS) $< -o $@ $(LDFLAGS)
 
 # Assembly tests define main, see macros.inc
-%: %.S macros.inc $(LINK_SCRIPT) $(CRT_OBJS) $(MINILIB_OBJS)
+%: %.S macros.inc macros_exc.inc $(LINK_SCRIPT) $(CRT_OBJS) $(MINILIB_OBJS)
 	$(CC) $(CFLAGS) $(EXTRA_CFLAGS) $< -o $@ $(LDFLAGS)
 
 # The frame macros of ENTER_S and LEAVE_S

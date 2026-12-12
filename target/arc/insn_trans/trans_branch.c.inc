@@ -279,9 +279,7 @@ static bool trans_bbit0_reg(DisasContext *ctx, arg_bbit0_reg *a)
     TCGv_i32 reg_c = arc_insn_load_src_reg(ctx, a->c);
     target_ulong target = ctx->pcl + a->offset;
 
-    if (ctx->has_limm && a->delay) {
-        arc_gen_exception_illegal_instruction(ctx);
-    }
+    arc_gen_check_delay_no_limm(ctx, a->delay);
 
     arc_gen_bbit(ctx, reg_b, reg_c, target, a->delay, false);
 
@@ -297,9 +295,7 @@ static bool trans_bbit0_imm(DisasContext *ctx, arg_bbit0_imm *a)
     TCGv_i32 reg_c = arc_insn_load_imm(a->imm);
     target_ulong target = ctx->pcl + a->offset;
 
-    if (ctx->has_limm && a->delay) {
-        arc_gen_exception_illegal_instruction(ctx);
-    }
+    arc_gen_check_delay_no_limm(ctx, a->delay);
 
     arc_gen_bbit(ctx, reg_b, reg_c, target, a->delay, false);
 
@@ -315,9 +311,7 @@ static bool trans_bbit1_reg(DisasContext *ctx, arg_bbit1_reg *a)
     TCGv_i32 reg_c = arc_insn_load_src_reg(ctx, a->c);
     target_ulong target = ctx->pcl + a->offset;
 
-    if (ctx->has_limm && a->delay) {
-        arc_gen_exception_illegal_instruction(ctx);
-    }
+    arc_gen_check_delay_no_limm(ctx, a->delay);
 
     arc_gen_bbit(ctx, reg_b, reg_c, target, a->delay, true);
 
@@ -333,9 +327,7 @@ static bool trans_bbit1_imm(DisasContext *ctx, arg_bbit1_imm *a)
     TCGv_i32 reg_c = arc_insn_load_imm(a->imm);
     target_ulong target = ctx->pcl + a->offset;
 
-    if (ctx->has_limm && a->delay) {
-        arc_gen_exception_illegal_instruction(ctx);
-    }
+    arc_gen_check_delay_no_limm(ctx, a->delay);
 
     arc_gen_bbit(ctx, reg_b, reg_c, target, a->delay, true);
 
@@ -352,9 +344,7 @@ static bool trans_bbit0l_reg(DisasContext *ctx, arg_bbit0l_reg *a)
     TCGv_i64 reg_c = arc64_insn_load_src_reg(ctx, a->c);
     target_ulong target = ctx->pcl + a->offset;
 
-    if (ctx->has_limm && a->delay) {
-        arc_gen_exception_illegal_instruction(ctx);
-    }
+    arc_gen_check_delay_no_limm(ctx, a->delay);
 
     arc64_gen_bbitl(ctx, reg_b, reg_c, target, a->delay, false);
 
@@ -370,9 +360,7 @@ static bool trans_bbit0l_imm(DisasContext *ctx, arg_bbit0l_imm *a)
     TCGv_i64 reg_c = arc64_insn_load_imm(a->imm);
     target_ulong target = ctx->pcl + a->offset;
 
-    if (ctx->has_limm && a->delay) {
-        arc_gen_exception_illegal_instruction(ctx);
-    }
+    arc_gen_check_delay_no_limm(ctx, a->delay);
     
     arc64_gen_bbitl(ctx, reg_b, reg_c, target, a->delay, false);
 
@@ -388,9 +376,7 @@ static bool trans_bbit1l_reg(DisasContext *ctx, arg_bbit1l_reg *a)
     TCGv_i64 reg_c = arc64_insn_load_src_reg(ctx, a->c);
     target_ulong target = ctx->pcl + a->offset;
 
-    if (ctx->has_limm && a->delay) {
-        arc_gen_exception_illegal_instruction(ctx);
-    }
+    arc_gen_check_delay_no_limm(ctx, a->delay);
 
     arc64_gen_bbitl(ctx, reg_b, reg_c, target, a->delay, true);
 
@@ -406,9 +392,7 @@ static bool trans_bbit1l_imm(DisasContext *ctx, arg_bbit1l_imm *a)
     TCGv_i64 reg_c = arc64_insn_load_imm(a->imm);
     target_ulong target = ctx->pcl + a->offset;
 
-    if (ctx->has_limm && a->delay) {
-        arc_gen_exception_illegal_instruction(ctx);
-    }
+    arc_gen_check_delay_no_limm(ctx, a->delay);
 
     arc64_gen_bbitl(ctx, reg_b, reg_c, target, a->delay, true);
 
@@ -499,6 +483,8 @@ static bool trans_brcc_reg(DisasContext *ctx, arg_brcc_reg *a)
     TCGv_i32 reg_b = arc_insn_load_src_reg(ctx, a->b);
     TCGv_i32 reg_c = arc_insn_load_src_reg(ctx, a->c);
 
+    arc_gen_check_delay_no_limm(ctx, a->delay);
+
     arc_gen_brcc(ctx, reg_b, reg_c, a->offset, a->cond, a->delay);
 
     return true;
@@ -511,6 +497,8 @@ static bool trans_brcc_u6(DisasContext *ctx, arg_brcc_u6 *a)
 
     TCGv_i32 reg_b = arc_insn_load_src_reg(ctx, a->b);
     TCGv_i32 reg_c = arc_insn_load_imm(a->imm);
+
+    arc_gen_check_delay_no_limm(ctx, a->delay);
 
     arc_gen_brcc(ctx, reg_b, reg_c, a->offset, a->cond, a->delay);
 
@@ -525,6 +513,8 @@ static bool trans_brccl_reg(DisasContext *ctx, arg_brccl_reg *a)
     TCGv_i64 reg_b = arc64_insn_load_src_reg(ctx, a->b);
     TCGv_i64 reg_c = arc64_insn_load_src_reg(ctx, a->c);
 
+    arc_gen_check_delay_no_limm(ctx, a->delay);
+
     arc64_gen_brccl(ctx, reg_b, reg_c, a->offset, a->cond, a->delay);
 
     return true;
@@ -536,6 +526,8 @@ static bool trans_brccl_u6(DisasContext *ctx, arg_brccl_u6 *a)
 
     TCGv_i64 reg_b = arc64_insn_load_src_reg(ctx, a->b);
     TCGv_i64 reg_c = arc64_insn_load_imm(a->imm);
+
+    arc_gen_check_delay_no_limm(ctx, a->delay);
 
     arc64_gen_brccl(ctx, reg_b, reg_c, a->offset, a->cond, a->delay);
 

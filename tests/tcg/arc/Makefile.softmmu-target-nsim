@@ -10,7 +10,7 @@ CLEANFILES += arc-cflags.stamp
 FORCE:
 arc-cflags.stamp: FORCE
 	@echo '$(CFLAGS)' | cmp -s - $@ || echo '$(CFLAGS)' > $@
-$(CRT_OBJS) $(MINILIB_OBJS) $(MPU_LIB_OBJS) $(TIMER_LIB_OBJS): arc-cflags.stamp
+$(CRT_OBJS) $(MINILIB_OBJS) $(MPU_LIB_OBJS) $(TIMER_LIB_OBJS) $(EXC_LIB_OBJS): arc-cflags.stamp
 
 ifeq ($(ARC_NSIM),1)
 NSIMDRV ?= nsimdrv
