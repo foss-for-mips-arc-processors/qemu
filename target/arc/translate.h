@@ -84,9 +84,20 @@ typedef struct DisasContext {
     target_ulong jump_dest;
 
 #ifdef TARGET_ARCV2
-    bool         zol_enabled;
-    uint32_t     lp_start;
-    uint32_t     lp_end;
+    /*
+     * Zero overhead loops: enabled is STATUS32.L == 0 for the TB. LP_START,
+     * LP_END and LP_COUNT as they were before the current instruction, and
+     * count_written, set at run time to 1 if the instruction wrote LP_COUNT.
+     * They are allocated only while the loop end of the instruction is
+     * emitted, count_written is NULL otherwise. See arc_zol_insn_start().
+     */
+    struct {
+        bool     enabled;
+        TCGv     start;
+        TCGv     end;
+        TCGv     count;
+        TCGv_i32 count_written;
+    } zol;
 #endif
 } DisasContext;
 
@@ -221,7 +232,7 @@ static inline void arc_gen_check_not_delay_slot(DisasContext *ctx)
 static inline void arc_gen_check_not_before_lp_end(DisasContext *ctx)
 {
 #ifdef TARGET_ARCV2
-    if (ctx->zol_enabled) {
+    if (ctx->zol.enabled) {
         TCGLabel *not_last = gen_new_label();
 
         tcg_gen_brcondi_tl(TCG_COND_NE, cpu_lp_end, ctx->base.pc_next, not_last);
@@ -263,7 +274,7 @@ static inline void arc_gen_ldst_writeback_prologue(DisasContext *ctx, TCGv addre
         case ARC_AA_POST:  /* EA = b, then b += c */
             tcg_gen_mov_tl(address, base);
             break;
-    
+
         case ARC_AA_SCALED: /* EA = b + (c << scale) */
             switch (size) {
 #ifdef TARGET_ARCV3_64
@@ -493,6 +504,12 @@ static inline TCGv_i64 arc64_insn_load_pcl(DisasContext *ctx)
 static inline void arc_insn_save_gpr(DisasContext *ctx, int regnum, TCGv_i32 value)
 {
     g_assert(arc_regnum_valid(regnum));
+
+#ifdef TARGET_ARCV2
+    if (regnum == ARC_REGNUM_LP_COUNT && ctx->zol.count_written != NULL) {
+        tcg_gen_movi_i32(ctx->zol.count_written, 1);
+    }
+#endif
 
 #ifdef TARGET_ARCV3_64
     tcg_gen_extu_i32_i64(cpu_gpr[regnum], value);

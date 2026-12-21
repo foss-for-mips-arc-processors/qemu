@@ -18,11 +18,71 @@ static void arc_tr_init_disas_context(DisasContextBase *dcbase, CPUState *cs)
     ctx->jump_dest = 0;
 
 #ifdef TARGET_ARCV2
-    ctx->zol_enabled = (ctx->base.tb->flags & ARC_TBFLAG_ZOL_ENABLED) != 0;
-    ctx->lp_start = ctx->env->aux_lp_start;
-    ctx->lp_end = ctx->env->aux_lp_end;
+    ctx->zol.enabled = (ctx->base.tb->flags & ARC_TBFLAG_ZOL_ENABLED) != 0;
+    ctx->zol.count_written = NULL;
 #endif
 }
+
+#ifdef TARGET_ARCV2
+static void arc_zol_insn_start(DisasContext *ctx)
+{
+    /*
+     * We need to save LP_START, LP_END and LP_COUNT before an
+     * instruction is decoded and TCG code is generated for it.
+     *
+     * 1. If LP_START or LP_END are changed by the current instruction
+     *    and the current instructions sits right before LP_END, than
+     *    ZOL will uses pre-instructions values for loop decisions.
+     * 2. The same is applicable for LP_COUNT, but it is a little bit
+     *    complicated. If it is the instruction before LP_END and
+     *    it stored to LP_COUNT, ZOL uses the previous value for loop
+     *    decisions and keeps a new loaded LP_COUNT. And we need to track
+     *    this event with count_written to avoid decrementing freshly
+     *    stored LP_COUNT in the end of the instruction.
+     */
+    ctx->zol.start = tcg_temp_new();
+    ctx->zol.end = tcg_temp_new();
+    ctx->zol.count = tcg_temp_new();
+    ctx->zol.count_written = tcg_temp_new_i32();
+
+    tcg_gen_mov_tl(ctx->zol.start, cpu_lp_start);
+    tcg_gen_mov_tl(ctx->zol.end, cpu_lp_end);
+    tcg_gen_mov_tl(ctx->zol.count, cpu_gpr[ARC_REGNUM_LP_COUNT]);
+    tcg_gen_movi_i32(ctx->zol.count_written, 0);
+}
+
+static void arc_zol_insn_end(DisasContext *ctx)
+{
+    /* The size is known only after decoding: LIMM is part of the instruction */
+    target_ulong next_pc = ctx->base.pc_next;
+    TCGLabel *not_last = gen_new_label();
+    TCGLabel *loop_done = gen_new_label();
+    TCGLabel *keep_count = gen_new_label();
+
+    tcg_gen_brcondi_tl(TCG_COND_NE, ctx->zol.end, next_pc, not_last);
+
+    /* LP_COUNT is decremented unless the instruction has written it */
+    tcg_gen_brcondi_i32(TCG_COND_NE, ctx->zol.count_written, 0, keep_count);
+    tcg_gen_subi_tl(cpu_gpr[ARC_REGNUM_LP_COUNT], ctx->zol.count, 1);
+    gen_set_label(keep_count);
+
+    /* The last iteration: continue after the loop */
+    tcg_gen_brcondi_tl(TCG_COND_EQ, ctx->zol.count, 1, loop_done);
+
+    tcg_gen_mov_tl(cpu_pc, ctx->zol.start);
+    tcg_gen_andi_tl(cpu_gpr[ARC_REGNUM_PCL], cpu_pc, ~3);
+    tcg_gen_lookup_and_goto_ptr();
+
+    gen_set_label(loop_done);
+
+    arc_gen_set_pc(ctx, next_pc);
+    tcg_gen_lookup_and_goto_ptr();
+
+    gen_set_label(not_last);
+
+    ctx->zol.count_written = NULL;
+}
+#endif
 
 static void arc_tr_tb_start(DisasContextBase *dcbase, CPUState *cs)
 {
@@ -77,6 +137,15 @@ static void arc_tr_translate_insn(DisasContextBase *dcbase, CPUState *cs)
     tcg_gen_movi_i32(cpu_excp_insn, ctx->insn);
     tcg_gen_movi_i32(cpu_excp_insn_len, ctx->insn_len);
 
+#ifdef TARGET_ARCV2
+    if (ctx->in_delay_slot) {
+        /* LIMM in a delay slot raises an exception, so the size is known */
+        arc_gen_check_not_before_lp_end(ctx);
+    } else if (ctx->zol.enabled) {
+        arc_zol_insn_start(ctx);
+    }
+#endif
+
     switch (ctx->insn_len) {
     case 4:
         decode_status = decode_insn32(ctx, ctx->insn);
@@ -100,6 +169,7 @@ static void arc_tr_translate_insn(DisasContextBase *dcbase, CPUState *cs)
         return;
     }
 
+    /* Jump to BTA right after the delay slot */
     if (ctx->in_delay_slot) {
         tcg_gen_movi_i32(cpu_DEf, 0);
         tcg_gen_mov_tl(cpu_pc, cpu_bta);
@@ -107,32 +177,8 @@ static void arc_tr_translate_insn(DisasContextBase *dcbase, CPUState *cs)
     }
 
 #ifdef TARGET_ARCV2
-    /* FIXME: Incomplete implementation of ZOL */
-    /*
-     * This ZOL handler will work only if a non-LP will not change
-     * LP_START and LP_END registers inside of a loop. GCC will not generate
-     * such code. Also, there is special case when these registers are
-     * modified before LP_END and it's not handled too.
-     */
-    if (ctx->zol_enabled && ctx->lp_end == ctx->base.pc_next) {
-        g_assert(!ctx->in_delay_slot);
-
-        TCGLabel *zol_else = gen_new_label();
-
-        tcg_gen_subi_tl(cpu_gpr[ARC_REGNUM_LP_COUNT], cpu_gpr[ARC_REGNUM_LP_COUNT], 1);
-        tcg_gen_brcondi_tl(TCG_COND_GTU, cpu_gpr[ARC_REGNUM_LP_COUNT], 0, zol_else);
-
-        tcg_gen_movi_tl(cpu_pc, ctx->base.pc_next);
-        tcg_gen_andi_tl(cpu_gpr[ARC_REGNUM_PCL], cpu_pc, ~3);
-        tcg_gen_exit_tb(NULL, 0);
-
-        gen_set_label(zol_else);
-
-        tcg_gen_movi_tl(cpu_pc, ctx->lp_start);
-        tcg_gen_andi_tl(cpu_gpr[ARC_REGNUM_PCL], cpu_pc, ~3);
-        tcg_gen_lookup_and_goto_ptr();
-
-        ctx->base.is_jmp = DISAS_NORETURN;
+    if (ctx->zol.enabled && !ctx->in_delay_slot) {
+        arc_zol_insn_end(ctx);
     }
 #endif
 }
@@ -1330,7 +1376,7 @@ static bool trans_sleep_imm(DisasContext *ctx, arg_sleep_imm *a)
     return true;
 }
 
-/* 
+/*
  * Swap 16-bits half-words
  *
  * b = c >> 16 | (c & 0xFFFF) << 16;
@@ -1366,7 +1412,7 @@ static inline void arc64_gen_swapl(DisasContext *ctx, TCGv_i64 b, TCGv_i64 c, bo
 ARC64_DEF_TRANS_SOP_REG_REG(swapl)
 ARC64_DEF_TRANS_SOP_REG_U6(swapl)
 
-/* 
+/*
  * Swap byte ordering
  *
  * b = swap order of bytes from c
