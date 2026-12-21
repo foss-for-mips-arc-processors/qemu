@@ -3,6 +3,9 @@
 #include "qemu/log.h"
 #include "semihosting/syscalls.h"
 #include "semihosting/semihost.h"
+#include "gdbstub/syscalls.h"
+#include "exec/cpu-common.h"
+#include "exec/gdbstub.h"
 
 enum {
     TARGET_SYS_exit  = 1,
@@ -12,7 +15,9 @@ enum {
     TARGET_SYS_close = 6,
     TARGET_SYS_unlink = 10,
     TARGET_SYS_lseek = 19,
-    TARGET_SYS_fstat = 108
+    TARGET_SYS_stat = 106,
+    TARGET_SYS_fstat = 108,
+    TARGET_SYS_errno = 2000
 };
 
 /*
@@ -24,7 +29,76 @@ static void arc_semi_cb(CPUState *cs, uint64_t ret, int err)
 {
     CPUARCState *env = cpu_env(cs);
 
-    env->gpr[0] = err ? (uint32_t)-1 : (uint32_t)ret;
+    if (err) {
+        env->semihost_errno = err;
+        env->gpr[0] = (target_ulong)-1;
+    } else {
+        env->gpr[0] = (target_ulong)ret;
+    }
+}
+
+/*
+ * nSIM layout of struct stat
+ */
+struct arc_stat {
+    uint16_t dev;
+    uint16_t pad1;
+    uint32_t ino;
+    uint16_t mode;
+    uint16_t nlink;
+    uint16_t uid;
+    uint16_t gid;
+    uint16_t rdev;
+    uint16_t pad2;
+    uint32_t size;
+    uint32_t blksize;
+    uint32_t blocks;
+    uint32_t atime;
+    uint32_t unused1;
+    uint32_t mtime;
+    uint32_t unused2;
+    uint32_t ctime;
+    uint32_t unused3;
+    uint32_t unused4;
+    uint32_t unused5;
+};
+
+/*
+ * Convert struct gdb_stat to the nSIM layout
+ */
+static void arc_semi_stat_cb(CPUState *cs, uint64_t ret, int err)
+{
+    CPUARCState *env = cpu_env(cs);
+    vaddr addr = env->semihost_stat_addr;
+    struct gdb_stat gs;
+    struct arc_stat as = {};
+
+    if (!err && ret == 0) {
+        if (cpu_memory_rw_debug(cs, addr, &gs, sizeof(gs), 0)) {
+            ret = -1;
+            err = EFAULT;
+        } else {
+            as.dev = cpu_to_le16(be32_to_cpu(gs.gdb_st_dev));
+            as.ino = cpu_to_le32(be32_to_cpu(gs.gdb_st_ino));
+            as.mode = cpu_to_le16(be32_to_cpu(gs.gdb_st_mode));
+            as.nlink = cpu_to_le16(be32_to_cpu(gs.gdb_st_nlink));
+            as.uid = cpu_to_le16(be32_to_cpu(gs.gdb_st_uid));
+            as.gid = cpu_to_le16(be32_to_cpu(gs.gdb_st_gid));
+            as.rdev = cpu_to_le16(be32_to_cpu(gs.gdb_st_rdev));
+            as.size = cpu_to_le32(be64_to_cpu(gs.gdb_st_size));
+            as.blksize = cpu_to_le32(be64_to_cpu(gs.gdb_st_blksize));
+            as.blocks = cpu_to_le32(be64_to_cpu(gs.gdb_st_blocks));
+            as.atime = cpu_to_le32(be32_to_cpu(gs.gdb_st_atime));
+            as.mtime = cpu_to_le32(be32_to_cpu(gs.gdb_st_mtime));
+            as.ctime = cpu_to_le32(be32_to_cpu(gs.gdb_st_ctime));
+            if (cpu_memory_rw_debug(cs, addr, &as, sizeof(as),
+                                    1)) {
+                ret = -1;
+                err = EFAULT;
+            }
+        }
+    }
+    arc_semi_cb(cs, ret, err);
 }
 
 static const char *semihosting_syscall_to_name(int syscall)
@@ -44,8 +118,12 @@ static const char *semihosting_syscall_to_name(int syscall)
         return "unlink(fname)";
     case TARGET_SYS_lseek:
         return "lseek(fd, offset, whence)";
+    case TARGET_SYS_stat:
+        return "stat(fname, addr)";
     case TARGET_SYS_fstat:
         return "fstat(fd, addr)";
+    case TARGET_SYS_errno:
+        return "errno()";
     default:
         return "<unknown semihosting syscall>";
     }
@@ -108,12 +186,29 @@ void do_arc_semihosting(CPUARCState *env)
         semihost_sys_remove(cs, arc_semi_cb, regs[0], 0);
         break;
     case TARGET_SYS_lseek:
-        /* lseek(fd, offset, whence) */
-        semihost_sys_lseek(cs, arc_semi_cb, regs[0], regs[1], regs[2]);
+        /*
+         * lseek(fd, offset, whence)
+         *
+         * The offset is signed and has the size of a target register,
+         * so sign-extend it.
+         */
+        semihost_sys_lseek(cs, arc_semi_cb, regs[0], (target_long)regs[1],
+                           regs[2]);
         break;
     case TARGET_SYS_fstat:
         /* fstat(fd, addr) */
-        semihost_sys_fstat(cs, arc_semi_cb, regs[0], regs[1]);
+        env->semihost_stat_addr = regs[1];
+        semihost_sys_fstat(cs, arc_semi_stat_cb, regs[0], regs[1]);
+        break;
+    case TARGET_SYS_stat:
+        /* stat(fname, addr) */
+        env->semihost_stat_addr = regs[1];
+        semihost_sys_stat(cs, arc_semi_stat_cb, regs[0], 0, regs[1]);
+        break;
+    case TARGET_SYS_errno:
+        /* errno of the last failed call, does not change it */
+        /* host errno of the last failed call, as nSIM does */
+        regs[0] = env->semihost_errno;
         break;
     default:
         qemu_log_mask(LOG_GUEST_ERROR,

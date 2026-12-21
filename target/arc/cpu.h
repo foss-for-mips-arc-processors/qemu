@@ -261,6 +261,10 @@ typedef struct CPUArchState {
 
     void *irq[ARC_MAX_NR_OF_VECTORS];
     struct QEMUTimer *cpu_timer[ARC_NR_OF_TIMERS];
+
+    /* Semihosting state */
+    int semihost_errno;       /* host errno of the last failed call */
+    vaddr semihost_stat_addr; /* guest buffer of a pending stat/fstat */
 } CPUARCState;
 
 typedef struct {
