@@ -132,6 +132,32 @@ static const char *exception_to_name(ARCException exception) {
     }
 }
 
+/*
+ * ERET for TRAP_S is the address of the instruction that would run after it.
+ * In the delay slot of a taken branch it is BTA. As the last
+ * instruction of a zero overhead loop TRAP_S does the loop end:
+ * it decrements LP_COUNT and returns to LP_START, unless it is the last
+ * iteration.
+ */
+static target_ulong arc_trap_return_address(CPUARCState *env)
+{
+    target_ulong next_pc = env->pc + 2;
+
+#ifdef TARGET_ARCV2
+    if (!env->aux_status32.disable_zol && !env->aux_status32.delay_slot_pending &&
+        next_pc == env->aux_lp_end) {
+        target_ulong count = env->gpr[ARC_REGNUM_LP_COUNT];
+
+        env->gpr[ARC_REGNUM_LP_COUNT] = count - 1;
+        if (count != 1) {
+            return env->aux_lp_start;
+        }
+    }
+#endif
+
+    return next_pc;
+}
+
 void arc_cpu_do_interrupt(CPUState *cs)
 {
     CPUARCState *env = cpu_env(cs);
@@ -331,7 +357,7 @@ void arc_cpu_do_interrupt(CPUState *cs)
     case ARC_EXCP_TRAP:
         g_assert(env->excp_parameter < 0x40);
 
-        env->aux_eret = env->pc + 2;
+        env->aux_eret = arc_trap_return_address(env);
         env->aux_ecr.vector_number = ARC_EXCP_CLASS_TRAP;
         env->aux_ecr.parameter = env->excp_parameter;
         env->aux_efa = env->pc;
