@@ -65,6 +65,16 @@ ifneq ($(ARC_CPU),arcem)
 TESTS := $(filter-out test_mpu_v2_rdb_bits, $(TESTS))
 endif
 
+# nSIM for EM raises Illegal Instruction Sequence for a branch in the last
+# position of a loop only if its delay slot is outside of the loop. QEMU follows
+# the PRM and HS, and test_zol_illseq checks it, but only on QEMU.
+ifeq ($(ARC_CPU),arcem)
+TESTS := $(filter-out test_zol_illseq, $(TESTS))
+endif
+
+# nSIM takes TRAP_S as a host call with -on nsim_emt
+TESTS := $(filter-out test_zol_trap, $(TESTS))
+
 # Skip the multiarch tests and the plugin runs
 undefine MULTIARCH_TESTS
 EXTRA_RUNS_WITH_PLUGIN :=

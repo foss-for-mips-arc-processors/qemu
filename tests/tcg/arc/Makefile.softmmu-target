@@ -31,15 +31,15 @@ else
 ARC_TESTS := $(filter-out $(ARC_MPU_TESTS), $(ARC_TESTS))
 endif
 
-# The delay slot tests expect exceptions and use exc_lib.c, whose handler
-# returns to the test. They are for ARCv2 only.
+# The tests of delay slots and zero overhead loops are for ARCv2 only. Those
+# that expect exceptions use exc_lib.c, whose handlers return to the test.
 EXC_LIB_OBJS = exc_lib.o
-ARC_DELAY_SLOT_TESTS = $(filter test_delay_slot_%, $(ARC_ASM_TESTS))
+ARC_EXC_TESTS = $(filter test_delay_slot_% test_zol_illseq test_zol_trap, $(ARC_ASM_TESTS))
 ifeq ($(TARGET_NAME),arc)
-$(ARC_DELAY_SLOT_TESTS): $(EXC_LIB_OBJS)
-$(ARC_DELAY_SLOT_TESTS): CRT_OBJS += $(EXC_LIB_OBJS)
+$(ARC_EXC_TESTS): $(EXC_LIB_OBJS)
+$(ARC_EXC_TESTS): CRT_OBJS += $(EXC_LIB_OBJS)
 else
-ARC_ASM_TESTS := $(filter-out test_delay_slot_%, $(ARC_ASM_TESTS))
+ARC_ASM_TESTS := $(filter-out test_delay_slot_% test_zol_%, $(ARC_ASM_TESTS))
 endif
 
 # The timer and RTC tests use timer_lib.c and run on all targets. The ones of

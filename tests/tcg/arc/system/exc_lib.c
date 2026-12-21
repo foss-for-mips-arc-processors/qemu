@@ -1,11 +1,12 @@
 /*
- * Library of the tests that expect an Instruction Error exception and go on
- * after it.
+ * Library of the tests that expect an Instruction Error exception or a trap and
+ * go on after it.
  *
- * exc_init() installs the handler. It saves ECR, EFA, ERET and ERSTATUS,
- * counts the exceptions, clears STATUS32.DE and returns to exc_resume. It
- * only changes r0, so a test may check several cases one after another, see
- * macros_exc.inc.
+ * exc_init() installs the handlers. The handler of Instruction Error saves ECR,
+ * EFA, ERET and ERSTATUS, counts the exceptions, clears STATUS32.DE and
+ * returns to exc_resume. The handler of EV_Trap counts the exceptions, saves
+ * ERET and returns to it, that is after TRAP_S. They only change r0, so a test
+ * may check several cases one after another, see macros_exc.inc.
  */
 
 #include <stdint.h>
@@ -15,6 +16,7 @@ void exc_init(void);
 
 #define AUX_INT_VECTOR_BASE      0x25
 #define VECTOR_INSTRUCTION_ERROR 2
+#define VECTOR_TRAP              9
 
 volatile uint32_t exc_count;
 volatile uint32_t exc_ecr;
@@ -51,12 +53,25 @@ static void __attribute__((naked, used)) exc_handler(void)
         "rtie\n");
 }
 
+/* Naked: it must not change any register but r0 */
+static void __attribute__((naked, used)) exc_trap_handler(void)
+{
+    __asm__ volatile(
+        "lr     r0, [0x400]\n"          /* ERET */
+        "st     r0, [exc_eret]\n"
+        "ld     r0, [exc_count]\n"
+        "add    r0, r0, 1\n"
+        "st     r0, [exc_count]\n"
+        "rtie\n");
+}
+
 void exc_init(void)
 {
     for (int i = 0; i < 16; i++) {
         vector_table[i] = __vector_table[i];
     }
     vector_table[VECTOR_INSTRUCTION_ERROR] = exc_handler;
+    vector_table[VECTOR_TRAP] = exc_trap_handler;
     __asm__ volatile("sr %0, [%1]"
                      : : "r"(vector_table), "r"(AUX_INT_VECTOR_BASE)
                      : "memory");
