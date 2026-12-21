@@ -7,6 +7,7 @@
     { \
         arc_gen_check_not_delay_slot(ctx); \
         TCGv reg_target = target; \
+        arc_gen_check_not_before_lp_end(ctx); \
         arc_gen_check_delay_no_limm(ctx, a->delay); \
         handler(ctx, reg_target, a->delay); \
         return true; \
@@ -17,6 +18,7 @@
     { \
         arc_gen_check_not_delay_slot(ctx); \
         TCGv reg_target = target; \
+        arc_gen_check_not_before_lp_end(ctx); \
         arc_gen_check_delay_no_limm(ctx, a->delay); \
         TCGLabel *skip = gen_new_label(); \
         arc_gen_cc_branch_fallthrough(ctx); \
@@ -31,6 +33,7 @@
     { \
         arc_gen_check_not_delay_slot(ctx); \
         TCGv reg_target = target; \
+        arc_gen_check_not_before_lp_end(ctx); \
         TCGLabel *skip = gen_new_label(); \
         arc_gen_cc_branch_fallthrough(ctx); \
         arc_gen_cc_prologue(ctx, cond, skip); \
@@ -99,6 +102,7 @@ static bool trans_jli_s(DisasContext *ctx, arg_jli_s *a)
 #endif
 {
     arc_gen_check_not_delay_slot(ctx);
+    arc_gen_check_not_before_lp_end(ctx);
 
     TCGv base = tcg_temp_new();
     TCGv offset = tcg_constant_tl(a->offset << 2);

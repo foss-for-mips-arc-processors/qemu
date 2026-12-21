@@ -42,6 +42,7 @@ static void arc_gen_b_cond(DisasContext *ctx, int32_t offset, int cond,
 static bool trans_b_cond(DisasContext *ctx, arg_b_cond *a)
 {
     arc_gen_check_not_delay_slot(ctx);
+    arc_gen_check_not_before_lp_end(ctx);
 
     arc_gen_b_cond(ctx, a->imm, a->cond, a->delay);
 
@@ -51,6 +52,7 @@ static bool trans_b_cond(DisasContext *ctx, arg_b_cond *a)
 static bool trans_b_far(DisasContext *ctx, arg_b_far *a)
 {
     arc_gen_check_not_delay_slot(ctx);
+    arc_gen_check_not_before_lp_end(ctx);
 
     arc_gen_b(ctx, a->imm, a->delay);
 
@@ -60,6 +62,7 @@ static bool trans_b_far(DisasContext *ctx, arg_b_far *a)
 static bool trans_b_s(DisasContext *ctx, arg_b_s *a)
 {
     arc_gen_check_not_delay_slot(ctx);
+    arc_gen_check_not_before_lp_end(ctx);
 
     arc_gen_b(ctx, a->imm, false);
 
@@ -69,6 +72,7 @@ static bool trans_b_s(DisasContext *ctx, arg_b_s *a)
 static bool trans_beq_s(DisasContext *ctx, arg_beq_s *a)
 {
     arc_gen_check_not_delay_slot(ctx);
+    arc_gen_check_not_before_lp_end(ctx);
 
     arc_gen_b_cond(ctx, a->imm, ARC_CC_EQ, false);
 
@@ -78,6 +82,7 @@ static bool trans_beq_s(DisasContext *ctx, arg_beq_s *a)
 static bool trans_bne_s(DisasContext *ctx, arg_bne_s *a)
 {
     arc_gen_check_not_delay_slot(ctx);
+    arc_gen_check_not_before_lp_end(ctx);
 
     arc_gen_b_cond(ctx, a->imm, ARC_CC_NE, false);
 
@@ -87,6 +92,7 @@ static bool trans_bne_s(DisasContext *ctx, arg_bne_s *a)
 static bool trans_bcc_s(DisasContext *ctx, arg_bcc_s *a)
 {
     arc_gen_check_not_delay_slot(ctx);
+    arc_gen_check_not_before_lp_end(ctx);
 
     arc_gen_b_cond(ctx, a->imm, a->cond, false);
 
@@ -146,6 +152,7 @@ static void arc_gen_bl_cond(DisasContext *ctx, int32_t offset, int cond,
 static bool trans_bl_cond(DisasContext *ctx, arg_bl_cond *a)
 {
     arc_gen_check_not_delay_slot(ctx);
+    arc_gen_check_not_before_lp_end(ctx);
 
     arc_gen_bl_cond(ctx, a->imm, a->cond, a->delay);
 
@@ -155,6 +162,7 @@ static bool trans_bl_cond(DisasContext *ctx, arg_bl_cond *a)
 static bool trans_bl_far(DisasContext *ctx, arg_bl_far *a)
 {
     arc_gen_check_not_delay_slot(ctx);
+    arc_gen_check_not_before_lp_end(ctx);
 
     arc_gen_bl(ctx, a->imm, a->delay);
 
@@ -164,6 +172,7 @@ static bool trans_bl_far(DisasContext *ctx, arg_bl_far *a)
 static bool trans_bl_s(DisasContext *ctx, arg_bl_s *a)
 {
     arc_gen_check_not_delay_slot(ctx);
+    arc_gen_check_not_before_lp_end(ctx);
 
     arc_gen_bl(ctx, a->imm, false);
 
@@ -176,6 +185,7 @@ static bool trans_bl_s_limm(DisasContext *ctx, arg_bl_s_limm *a)
     int64_t offset;
 
     arc_gen_check_not_delay_slot(ctx);
+    arc_gen_check_not_before_lp_end(ctx);
 
     arc_insn_fetch_limm(ctx);
     offset = ((int64_t)((int32_t)ctx->limm)) << 2;
@@ -197,6 +207,8 @@ static bool trans_bi(DisasContext *ctx, arg_bi *a)
     TCGv target = tcg_temp_new();
     TCGv c = arc_insn_load_src_reg_tl(ctx, a->c);
 
+    arc_gen_check_not_before_lp_end(ctx);
+
 #ifdef TARGET_ARCV3_64
     tcg_gen_ext32u_i64(c, c);
 #endif
@@ -215,6 +227,8 @@ static bool trans_bih(DisasContext *ctx, arg_bih *a)
 
     TCGv target = tcg_temp_new();
     TCGv c = arc_insn_load_src_reg_tl(ctx, a->c);
+
+    arc_gen_check_not_before_lp_end(ctx);
 
 #ifdef TARGET_ARCV3_64
     tcg_gen_ext32u_i64(c, c);
@@ -277,8 +291,10 @@ static bool trans_bbit0_reg(DisasContext *ctx, arg_bbit0_reg *a)
 
     TCGv_i32 reg_b = arc_insn_load_src_reg(ctx, a->b);
     TCGv_i32 reg_c = arc_insn_load_src_reg(ctx, a->c);
+
     target_ulong target = ctx->pcl + a->offset;
 
+    arc_gen_check_not_before_lp_end(ctx);
     arc_gen_check_delay_no_limm(ctx, a->delay);
 
     arc_gen_bbit(ctx, reg_b, reg_c, target, a->delay, false);
@@ -293,8 +309,10 @@ static bool trans_bbit0_imm(DisasContext *ctx, arg_bbit0_imm *a)
 
     TCGv_i32 reg_b = arc_insn_load_src_reg(ctx, a->b);
     TCGv_i32 reg_c = arc_insn_load_imm(a->imm);
+
     target_ulong target = ctx->pcl + a->offset;
 
+    arc_gen_check_not_before_lp_end(ctx);
     arc_gen_check_delay_no_limm(ctx, a->delay);
 
     arc_gen_bbit(ctx, reg_b, reg_c, target, a->delay, false);
@@ -309,8 +327,10 @@ static bool trans_bbit1_reg(DisasContext *ctx, arg_bbit1_reg *a)
 
     TCGv_i32 reg_b = arc_insn_load_src_reg(ctx, a->b);
     TCGv_i32 reg_c = arc_insn_load_src_reg(ctx, a->c);
+
     target_ulong target = ctx->pcl + a->offset;
 
+    arc_gen_check_not_before_lp_end(ctx);
     arc_gen_check_delay_no_limm(ctx, a->delay);
 
     arc_gen_bbit(ctx, reg_b, reg_c, target, a->delay, true);
@@ -325,8 +345,10 @@ static bool trans_bbit1_imm(DisasContext *ctx, arg_bbit1_imm *a)
 
     TCGv_i32 reg_b = arc_insn_load_src_reg(ctx, a->b);
     TCGv_i32 reg_c = arc_insn_load_imm(a->imm);
+
     target_ulong target = ctx->pcl + a->offset;
 
+    arc_gen_check_not_before_lp_end(ctx);
     arc_gen_check_delay_no_limm(ctx, a->delay);
 
     arc_gen_bbit(ctx, reg_b, reg_c, target, a->delay, true);
@@ -342,8 +364,10 @@ static bool trans_bbit0l_reg(DisasContext *ctx, arg_bbit0l_reg *a)
 
     TCGv_i64 reg_b = arc64_insn_load_src_reg(ctx, a->b);
     TCGv_i64 reg_c = arc64_insn_load_src_reg(ctx, a->c);
+
     target_ulong target = ctx->pcl + a->offset;
 
+    arc_gen_check_not_before_lp_end(ctx);
     arc_gen_check_delay_no_limm(ctx, a->delay);
 
     arc64_gen_bbitl(ctx, reg_b, reg_c, target, a->delay, false);
@@ -358,8 +382,10 @@ static bool trans_bbit0l_imm(DisasContext *ctx, arg_bbit0l_imm *a)
 
     TCGv_i64 reg_b = arc64_insn_load_src_reg(ctx, a->b);
     TCGv_i64 reg_c = arc64_insn_load_imm(a->imm);
+
     target_ulong target = ctx->pcl + a->offset;
 
+    arc_gen_check_not_before_lp_end(ctx);
     arc_gen_check_delay_no_limm(ctx, a->delay);
     
     arc64_gen_bbitl(ctx, reg_b, reg_c, target, a->delay, false);
@@ -374,8 +400,10 @@ static bool trans_bbit1l_reg(DisasContext *ctx, arg_bbit1l_reg *a)
 
     TCGv_i64 reg_b = arc64_insn_load_src_reg(ctx, a->b);
     TCGv_i64 reg_c = arc64_insn_load_src_reg(ctx, a->c);
+
     target_ulong target = ctx->pcl + a->offset;
 
+    arc_gen_check_not_before_lp_end(ctx);
     arc_gen_check_delay_no_limm(ctx, a->delay);
 
     arc64_gen_bbitl(ctx, reg_b, reg_c, target, a->delay, true);
@@ -390,8 +418,10 @@ static bool trans_bbit1l_imm(DisasContext *ctx, arg_bbit1l_imm *a)
 
     TCGv_i64 reg_b = arc64_insn_load_src_reg(ctx, a->b);
     TCGv_i64 reg_c = arc64_insn_load_imm(a->imm);
+
     target_ulong target = ctx->pcl + a->offset;
 
+    arc_gen_check_not_before_lp_end(ctx);
     arc_gen_check_delay_no_limm(ctx, a->delay);
 
     arc64_gen_bbitl(ctx, reg_b, reg_c, target, a->delay, true);
@@ -483,6 +513,7 @@ static bool trans_brcc_reg(DisasContext *ctx, arg_brcc_reg *a)
     TCGv_i32 reg_b = arc_insn_load_src_reg(ctx, a->b);
     TCGv_i32 reg_c = arc_insn_load_src_reg(ctx, a->c);
 
+    arc_gen_check_not_before_lp_end(ctx);
     arc_gen_check_delay_no_limm(ctx, a->delay);
 
     arc_gen_brcc(ctx, reg_b, reg_c, a->offset, a->cond, a->delay);
@@ -498,6 +529,7 @@ static bool trans_brcc_u6(DisasContext *ctx, arg_brcc_u6 *a)
     TCGv_i32 reg_b = arc_insn_load_src_reg(ctx, a->b);
     TCGv_i32 reg_c = arc_insn_load_imm(a->imm);
 
+    arc_gen_check_not_before_lp_end(ctx);
     arc_gen_check_delay_no_limm(ctx, a->delay);
 
     arc_gen_brcc(ctx, reg_b, reg_c, a->offset, a->cond, a->delay);
@@ -513,6 +545,7 @@ static bool trans_brccl_reg(DisasContext *ctx, arg_brccl_reg *a)
     TCGv_i64 reg_b = arc64_insn_load_src_reg(ctx, a->b);
     TCGv_i64 reg_c = arc64_insn_load_src_reg(ctx, a->c);
 
+    arc_gen_check_not_before_lp_end(ctx);
     arc_gen_check_delay_no_limm(ctx, a->delay);
 
     arc64_gen_brccl(ctx, reg_b, reg_c, a->offset, a->cond, a->delay);
@@ -527,6 +560,7 @@ static bool trans_brccl_u6(DisasContext *ctx, arg_brccl_u6 *a)
     TCGv_i64 reg_b = arc64_insn_load_src_reg(ctx, a->b);
     TCGv_i64 reg_c = arc64_insn_load_imm(a->imm);
 
+    arc_gen_check_not_before_lp_end(ctx);
     arc_gen_check_delay_no_limm(ctx, a->delay);
 
     arc64_gen_brccl(ctx, reg_b, reg_c, a->offset, a->cond, a->delay);
@@ -542,6 +576,7 @@ ARC_DEF_TRANS_STUB(brccl_u6)
 static bool trans_brcc_s(DisasContext *ctx, arg_brcc_s *a)
 {
     arc_gen_check_not_delay_slot(ctx);
+    arc_gen_check_not_before_lp_end(ctx);
 
 #ifdef TARGET_ARCV3_64
     TCGv_i64 reg_b = arc64_insn_load_src_reg_s(ctx, a->b);
@@ -586,6 +621,7 @@ static void arc_gen_dbnz(DisasContext *ctx, TCGv b, int regnum,
 static bool trans_dbnz(DisasContext *ctx, arg_dbnz *a)
 {
     arc_gen_check_not_delay_slot(ctx);
+    arc_gen_check_not_before_lp_end(ctx);
 
     if (arc_regnum_limm(a->b) || a->b == ARC_REGNUM_PCL) {
         arc_gen_exception_illegal_instruction(ctx);

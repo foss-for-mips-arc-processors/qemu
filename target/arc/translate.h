@@ -210,6 +210,28 @@ static inline void arc_gen_check_not_delay_slot(DisasContext *ctx)
 }
 
 /*
+ * Raise Illegal Instruction Sequence if the current instruction is the last one
+ * of a zero overhead loop (the next address is LP_END). A jump or a branch, taken or
+ * not, a loop, ENTER_S, LEAVE_S, RTIE and JLI_S are prohibited there.
+ *
+ * It must be called after the operands are loaded: LIMM is part of the size of
+ * the instruction, and the end of the loop is the address next to it. There is
+ * nothing to check for targets without zero overhead loops.
+ */
+static inline void arc_gen_check_not_before_lp_end(DisasContext *ctx)
+{
+#ifdef TARGET_ARCV2
+    if (ctx->zol_enabled) {
+        TCGLabel *not_last = gen_new_label();
+
+        tcg_gen_brcondi_tl(TCG_COND_NE, cpu_lp_end, ctx->base.pc_next, not_last);
+        arc_gen_exception_illegal_instruction_sequence(ctx);
+        gen_set_label(not_last);
+    }
+#endif
+}
+
+/*
  * A jump or a branch with a delay slot (.d) must not have a LIMM operand: LIMM
  * would be the first instruction of the delay slot. The exception is raised
  * even if the condition is false.

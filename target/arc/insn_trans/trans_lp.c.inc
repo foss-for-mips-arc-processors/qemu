@@ -25,6 +25,7 @@ static bool trans_lp_u7(DisasContext *ctx, arg_lp_u7 *a)
 {
 #ifdef TARGET_ARCV2
     arc_gen_check_not_delay_slot(ctx);
+    arc_gen_check_not_before_lp_end(ctx);
 
     arc_gen_lp(ctx, a->imm);
 
@@ -38,6 +39,7 @@ static bool trans_lp_u7_cond(DisasContext *ctx, arg_lp_u7_cond *a)
 {
 #ifdef TARGET_ARCV2
     arc_gen_check_not_delay_slot(ctx);
+    arc_gen_check_not_before_lp_end(ctx);
 
     TCGLabel *skip = gen_new_label();
 
@@ -58,6 +60,7 @@ static bool trans_lp_s13(DisasContext *ctx, arg_lp_s13 *a)
 {
 #ifdef TARGET_ARCV2
     arc_gen_check_not_delay_slot(ctx);
+    arc_gen_check_not_before_lp_end(ctx);
 
     arc_gen_lp(ctx, a->imm);
 

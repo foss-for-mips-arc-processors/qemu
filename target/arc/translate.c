@@ -1209,6 +1209,7 @@ ARC64_DEF_TRANS_CMP_DOP_COND_U6(rcmpl)
 static bool trans_rtie(DisasContext *ctx, arg_rtie *a)
 {
     arc_gen_check_not_delay_slot(ctx);
+    arc_gen_check_not_before_lp_end(ctx);
 
     gen_helper_rtie(tcg_env);
 

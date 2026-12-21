@@ -81,6 +81,7 @@ static bool trans_enter_s(DisasContext *ctx, arg_enter_s *a)
     }
 
     arc_gen_check_not_delay_slot(ctx);
+    arc_gen_check_not_before_lp_end(ctx);
 
     /* Preserve SP for cases when memory operations fail */
     tcg_gen_subi_tl(addr, cpu_gpr[ARC_REGNUM_SP], slots * ARC_FRAME_SLOT_SIZE);
@@ -139,6 +140,7 @@ static bool trans_leave_s(DisasContext *ctx, arg_leave_s *a)
     }
 
     arc_gen_check_not_delay_slot(ctx);
+    arc_gen_check_not_before_lp_end(ctx);
 
     if (restore_fp) {
         tcg_gen_mov_tl(cpu_gpr[ARC_REGNUM_SP], cpu_gpr[ARC_REGNUM_FP]);
@@ -223,6 +225,7 @@ static bool trans_enter(DisasContext *ctx, arg_enter *a)
     }
 
     arc_gen_check_not_delay_slot(ctx);
+    arc_gen_check_not_before_lp_end(ctx);
 
     /* Preserve SP for cases when memory operations fail */
     tcg_gen_subi_tl(addr, cpu_gpr[ARC_REGNUM_SP], frame_size);
@@ -271,6 +274,7 @@ static bool trans_leave(DisasContext *ctx, arg_leave *a)
     }
 
     arc_gen_check_not_delay_slot(ctx);
+    arc_gen_check_not_before_lp_end(ctx);
 
     if (restore_fp) {
         tcg_gen_mov_tl(cpu_gpr[ARC_REGNUM_SP], cpu_gpr[ARC_REGNUM_FP]);
