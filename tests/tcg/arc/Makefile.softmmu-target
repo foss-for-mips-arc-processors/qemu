@@ -57,6 +57,11 @@ else
 ARC_TESTS := $(filter-out test_rtc_64bit, $(ARC_TESTS))
 endif
 
+# DIVL, DIVUL, REML and REMUL are for ARC64 only
+ifneq ($(TARGET_NAME),arc64)
+ARC_ASM_TESTS := $(filter-out test_divrem64, $(ARC_ASM_TESTS))
+endif
+
 ifeq ($(ARC_CPU),arcem)
 ARC_MCPU ?= em
 else
