@@ -498,7 +498,15 @@ static void arc_cpu_disas_set_info(CPUState *cs, disassemble_info *info)
 static const gchar *arc_gdb_arch_name(CPUState *cs)
 {
 #ifdef TARGET_ARCV2
-    return "arc:ARCv2";
+    ARCCPU *cpu = ARC_CPU(cs);
+
+    if (arc_cpu_is_hs(cpu)) {
+        return GDB_ARCV2_HS_ARCH;
+    }
+    if (arc_cpu_is_em(cpu)) {
+        return GDB_ARCV2_EM_ARCH;
+    }
+    g_assert_not_reached();
 #elif defined(TARGET_ARCV3_32)
     return "arc64:32";
 #elif defined(TARGET_ARCV3_64)

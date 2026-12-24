@@ -2,6 +2,8 @@
 #define ARC_GDBSTUB_H
 
 #define GDB_ARCV2_ARCH            "arc:ARCv2"
+#define GDB_ARCV2_EM_ARCH         "arc:EM"
+#define GDB_ARCV2_HS_ARCH         "arc:HS"
 #define GDB_ARCV2_REG_CORE_XML    "arcv2-core.xml"
 #define GDB_ARCV2_REG_AUX_XML     "arcv2-aux.xml"
 
